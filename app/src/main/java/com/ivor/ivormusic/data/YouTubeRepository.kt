@@ -87,8 +87,8 @@ class YouTubeRepository(private val context: Context) {
     // --- Streams and captions ---
     private val playerSession = PlayerSession(
         http.visitorIdentity,
-        PlayerApi(http.streamResolveClient, INNER_TUBE_API_KEY),
-        StreamProbe(http.streamResolveClient, BROWSER_USER_AGENT),
+        PlayerApi({ http.streamResolveClient }, INNER_TUBE_API_KEY),
+        StreamProbe({ http.streamResolveClient }, BROWSER_USER_AGENT),
     )
     private val captionTracks = CaptionTracks(playerSession, http)
     private val playerHarvest = PlayerResponseHarvest(context, captionTracks)

@@ -188,17 +188,18 @@ class DownloadRepository private constructor(private val context: Context) {
             }
     }
 
-    private val client = OkHttpClient.Builder()
-        .addInterceptor { chain ->
-            if (ThemePreferences.isLocalOnly(context)) {
-                throw java.io.IOException("Local only mode is on: network disabled")
+    private val client = VpnNetworkSupport.applyTo(
+        OkHttpClient.Builder()
+            .addInterceptor { chain ->
+                if (ThemePreferences.isLocalOnly(context)) {
+                    throw java.io.IOException("Local only mode is on: network disabled")
+                }
+                chain.proceed(chain.request())
             }
-            chain.proceed(chain.request())
-        }
-        .connectTimeout(30, TimeUnit.SECONDS)
-        .readTimeout(60, TimeUnit.SECONDS)
-        .writeTimeout(60, TimeUnit.SECONDS)
-        .build()
+            .connectTimeout(30, TimeUnit.SECONDS)
+            .readTimeout(60, TimeUnit.SECONDS)
+            .writeTimeout(60, TimeUnit.SECONDS)
+    ).build()
 
     private val youtubeRepository = YouTubeRepository(context)
     private val lyricsRepository = LyricsRepository(context)

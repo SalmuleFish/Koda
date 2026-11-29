@@ -4,8 +4,12 @@ import android.app.Application
 import coil.ImageLoader
 import coil.ImageLoaderFactory
 import com.ivor.ivormusic.data.CrashReporter
+import com.ivor.ivormusic.data.EnhancedPrivacyPreferences
 import com.ivor.ivormusic.data.LocalVideoThumbnail
 import com.ivor.ivormusic.data.LocalVideoThumbnailFetcher
+import com.ivor.ivormusic.data.VpnNetworkSupport
+import java.util.concurrent.TimeUnit
+import okhttp3.OkHttpClient
 
 class IvorMusicApplication : Application(), ImageLoaderFactory {
 
@@ -15,16 +19,16 @@ class IvorMusicApplication : Application(), ImageLoaderFactory {
         // file to offer on the next launch. It wraps - never replaces - the
         // platform handler.
         CrashReporter.install(this)
+        // Seed VPN/privacy flags and register the single process-wide network
+        // callback here so Activity recreations never leak callbacks and
+        // background audio playback also tracks VPN transitions.
+        EnhancedPrivacyPreferences.init(this)
+        VpnNetworkSupport.start(this)
         // Reconcile the persisted periodic job with the user's current opt-in.
         // The setting handler does the same immediately when the value changes.
         com.ivor.ivormusic.work.UploadCheckWorker.sync(this)
         com.ivor.ivormusic.work.ScheduledBackupWorker.sync(this)
-        // Discord Rich Presence (no-ops until the user turns it on in Settings
-        // AND the Discord app is installed and signed in).
-        // Observes playback state only; it can never affect audio delivery,
-        // and every failure stays contained so a missing Discord install
-        // cannot reach startup.
-        com.ivor.ivormusic.presence.DiscordPresenceManager.start(this)
+        // Discord package visibility queries were removed in this hardened personal build.
     }
 
     /**
@@ -40,6 +44,13 @@ class IvorMusicApplication : Application(), ImageLoaderFactory {
      */
     override fun newImageLoader(): ImageLoader =
         ImageLoader.Builder(this)
+            .okHttpClient {
+                VpnNetworkSupport.applyTo(
+                    OkHttpClient.Builder()
+                        .connectTimeout(15, TimeUnit.SECONDS)
+                        .readTimeout(20, TimeUnit.SECONDS)
+                ).build()
+            }
             .components {
                 add(LocalVideoThumbnailFetcher.Factory(this@IvorMusicApplication))
                 add(LocalVideoThumbnailFetcher.ThumbnailKeyer())

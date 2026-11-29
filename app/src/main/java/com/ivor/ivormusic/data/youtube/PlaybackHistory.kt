@@ -34,7 +34,7 @@ internal class PlaybackHistory(
     private val sessionManager: SessionManager,
 ) {
     /** What the history /player calls must carry; see [PlayerSignatureTimestamp]. */
-    private val playerSignatureTimestamp = PlayerSignatureTimestamp(context, http.okHttpClient)
+    private val playerSignatureTimestamp = PlayerSignatureTimestamp(context, { http.okHttpClient })
 
     private val videoHistoryPreferences by lazy { ThemePreferences(context) }
 

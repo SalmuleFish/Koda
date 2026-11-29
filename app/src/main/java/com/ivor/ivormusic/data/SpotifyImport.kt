@@ -183,11 +183,12 @@ internal object SpotifyMatcher {
 
 /** Fetches the public embed page. One request per import. */
 internal class SpotifyPlaylistSource {
-    private val client = OkHttpClient.Builder()
-        .connectTimeout(10, TimeUnit.SECONDS)
-        .readTimeout(15, TimeUnit.SECONDS)
-        .callTimeout(25, TimeUnit.SECONDS)
-        .build()
+    private val client = VpnNetworkSupport.applyTo(
+        OkHttpClient.Builder()
+            .connectTimeout(10, TimeUnit.SECONDS)
+            .readTimeout(15, TimeUnit.SECONDS)
+            .callTimeout(25, TimeUnit.SECONDS)
+    ).build()
 
     /** Null when the playlist is private, gone, or the page was not readable. */
     suspend fun load(ref: SpotifyRef): SpotifyCollection? = withContext(Dispatchers.IO) {

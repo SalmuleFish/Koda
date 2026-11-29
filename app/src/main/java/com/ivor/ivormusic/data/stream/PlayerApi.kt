@@ -75,7 +75,7 @@ internal fun readPlayerAnswer(httpCode: Int, body: String): PlayerAnswer {
  * @param apiKey the public InnerTube key every web client embeds.
  */
 internal class PlayerApi(
-    private val http: OkHttpClient,
+    private val httpProvider: () -> OkHttpClient,
     private val apiKey: String,
 ) {
     suspend fun player(
@@ -85,7 +85,7 @@ internal class PlayerApi(
     ): PlayerAnswer = withContext(Dispatchers.IO) {
         try {
             val request = buildRequest(videoId, client, visitorData)
-            val (code, body) = http.newCall(request).execute().use { response ->
+            val (code, body) = httpProvider().newCall(request).execute().use { response ->
                 response.code to response.body?.string().orEmpty()
             }
             readPlayerAnswer(code, body).also { log(it, videoId, client) }

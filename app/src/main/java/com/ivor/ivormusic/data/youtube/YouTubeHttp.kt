@@ -6,6 +6,7 @@ import com.ivor.ivormusic.data.RequestPolicy
 import com.ivor.ivormusic.data.SessionManager
 import com.ivor.ivormusic.data.SessionRefreshInterceptor
 import com.ivor.ivormusic.data.ThemePreferences
+import com.ivor.ivormusic.data.VpnNetworkSupport
 import com.ivor.ivormusic.data.YouTubeAuthUtils
 import com.ivor.ivormusic.data.YouTubeRequestLedger
 import com.ivor.ivormusic.data.YouTubeSession
@@ -13,14 +14,12 @@ import com.ivor.ivormusic.data.stream.VisitorIdentity
 import com.ivor.ivormusic.util.KLog
 import java.io.File
 import java.io.IOException
-import java.net.Inet4Address
-import java.net.InetAddress
 import java.util.concurrent.TimeUnit
 import okhttp3.Cache
 import okhttp3.ConnectionPool
 import okhttp3.Dispatcher
-import okhttp3.Dns
 import okhttp3.OkHttpClient
+import okhttp3.Protocol
 import okhttp3.Request
 
 /**
@@ -39,14 +38,22 @@ internal class YouTubeHttp(
     // Local-only kill-switch: checked per request so flipping the setting
     // needs no restart. newBuilder() copies interceptors, so this also guards
     // streamResolveClient and the NewPipe downloader (same client instance).
-    val okHttpClient = OkHttpClient.Builder()
+    private val baseOkHttpClient = OkHttpClient.Builder()
         .dispatcher(sharedHttpDispatcher)
         .connectionPool(sharedConnectionPool)
         .addInterceptor { chain ->
             if (ThemePreferences.isLocalOnly(context)) {
                 throw IOException("Local only mode is on: network disabled")
             }
-            chain.proceed(chain.request())
+            if (EnhancedPrivacyPreferences.isVpnCompatibilityCached()) {
+                // Fail over faster if one IP family is blackholed inside a VPN tunnel.
+                chain
+                    .withConnectTimeout(8, TimeUnit.SECONDS)
+                    .withReadTimeout(25, TimeUnit.SECONDS)
+                    .proceed(chain.request())
+            } else {
+                chain.proceed(chain.request())
+            }
         }
         // Keeps automatic work's requests on the device during a 429 hold or
         // a bot-check verdict (RequestPriority). Ahead of the ledger, which
@@ -64,7 +71,8 @@ internal class YouTubeHttp(
         // because the rotation often rides on a 302 inside the chain, which an
         // application interceptor never sees. See SessionRefreshInterceptor.
         .addNetworkInterceptor(SessionRefreshInterceptor(sessionManager))
-        .dns(IPv4FirstDns(context))
+        .dns(VpnNetworkSupport.adaptiveDns)
+        .eventListenerFactory(VpnNetworkSupport.eventListenerFactory)
         .apply { httpCache(context)?.let { cache(it) } }
         .connectTimeout(30, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
@@ -73,14 +81,14 @@ internal class YouTubeHttp(
     // Dedicated client for stream resolution. callTimeout is a hard wall-clock
     // cap enforced by OkHttp itself — unlike withTimeoutOrNull, it cannot be
     // defeated by a thread blocked inside execute().
-    // When experimental VPN/WARP compatibility is enabled, expand connect/read
-    // timeouts dynamically so WireGuard/VPN handshakes do not time out at 4s.
-    val streamResolveClient = okHttpClient.newBuilder()
+    // When experimental VPN/WARP compatibility is enabled, balance connect/read
+    // timeouts so two address attempts fit within the 20s callTimeout.
+    private val baseStreamResolveClient = baseOkHttpClient.newBuilder()
         .addInterceptor { chain ->
-            if (EnhancedPrivacyPreferences.read(context).vpnCompatibility) {
+            if (EnhancedPrivacyPreferences.isVpnCompatibilityCached()) {
                 chain
-                    .withConnectTimeout(10, TimeUnit.SECONDS)
-                    .withReadTimeout(12, TimeUnit.SECONDS)
+                    .withConnectTimeout(8, TimeUnit.SECONDS)
+                    .withReadTimeout(14, TimeUnit.SECONDS)
                     .proceed(chain.request())
             } else {
                 chain
@@ -89,8 +97,8 @@ internal class YouTubeHttp(
                     .proceed(chain.request())
             }
         }
-        .connectTimeout(10, TimeUnit.SECONDS)
-        .readTimeout(12, TimeUnit.SECONDS)
+        .connectTimeout(8, TimeUnit.SECONDS)
+        .readTimeout(14, TimeUnit.SECONDS)
         .callTimeout(20, TimeUnit.SECONDS)
         .build()
 
@@ -107,15 +115,36 @@ internal class YouTubeHttp(
     // is the only thing that bounds one of those requests at all; what bounds
     // the *wait* is NewPipeAudioSource.withinBudget, which is where playback
     // responsiveness actually comes from.
-    val newPipeClient = okHttpClient.newBuilder()
+    private val baseNewPipeClient = baseOkHttpClient.newBuilder()
         .callTimeout(NEWPIPE_REQUEST_TIMEOUT_SECONDS, TimeUnit.SECONDS)
         .build()
+
+    private val http11OkHttpClient = baseOkHttpClient.newBuilder()
+        .protocols(listOf(Protocol.HTTP_1_1))
+        .build()
+
+    private val http11StreamResolveClient = baseStreamResolveClient.newBuilder()
+        .protocols(listOf(Protocol.HTTP_1_1))
+        .build()
+
+    private val http11NewPipeClient = baseNewPipeClient.newBuilder()
+        .protocols(listOf(Protocol.HTTP_1_1))
+        .build()
+
+    val okHttpClient: OkHttpClient
+        get() = if (EnhancedPrivacyPreferences.isForceHttp11Cached()) http11OkHttpClient else baseOkHttpClient
+
+    val streamResolveClient: OkHttpClient
+        get() = if (EnhancedPrivacyPreferences.isForceHttp11Cached()) http11StreamResolveClient else baseStreamResolveClient
+
+    val newPipeClient: OkHttpClient
+        get() = if (EnhancedPrivacyPreferences.isForceHttp11Cached()) http11NewPipeClient else baseNewPipeClient
 
     /** Koda's own visitorData, sent on every InnerTube call and minted in data/stream. */
     val visitorIdentity = VisitorIdentity(
         context = context,
-        quickHttp = streamResolveClient,
-        pageHttp = okHttpClient,
+        quickHttpProvider = { streamResolveClient },
+        pageHttpProvider = { okHttpClient },
         webClientVersion = WEB_VERSION,
         browserUserAgent = BROWSER_USER_AGENT,
         region = ::contentRegion,
@@ -192,6 +221,10 @@ internal class YouTubeHttp(
             timeUnit = TimeUnit.MINUTES,
         )
 
+        init {
+            VpnNetworkSupport.registerPool(sharedConnectionPool)
+        }
+
         private fun httpCache(context: Context): Cache? {
             sharedHttpCache?.let { return it }
             return synchronized(httpCacheLock) {
@@ -251,18 +284,4 @@ internal fun Request.Builder.authenticate(
     }
     session.pageId?.let { addHeader("X-Goog-PageId", it) }
     return tag(YouTubeSession::class.java, session)
-}
-
-/**
- * Prefer IPv4 addresses ahead of IPv6 when experimental VPN/WARP compatibility
- * is enabled, avoiding stalled IPv6 routes inside mobile WireGuard tunnels.
- */
-private class IPv4FirstDns(context: Context) : Dns {
-    private val appContext = context.applicationContext
-
-    override fun lookup(hostname: String): List<InetAddress> {
-        val addresses = Dns.SYSTEM.lookup(hostname)
-        if (!EnhancedPrivacyPreferences.read(appContext).vpnCompatibility) return addresses
-        return addresses.sortedBy { if (it is Inet4Address) 0 else 1 }
-    }
 }

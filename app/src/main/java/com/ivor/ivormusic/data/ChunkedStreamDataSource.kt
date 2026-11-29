@@ -40,17 +40,20 @@ class ChunkedStreamDataSource private constructor(
     class Factory(
         private val allowNetwork: () -> Boolean = { true },
     ) : DataSource.Factory {
-        override fun createDataSource(): DataSource = ChunkedStreamDataSource(
-            // No factory-level setUserAgent: DefaultHttpDataSource applies the
-            // userAgent field last and would overwrite the per-request
-            // User-Agent set in open().
-            DefaultHttpDataSource.Factory()
-                .setConnectTimeoutMs(CONNECT_TIMEOUT_MS)
-                .setReadTimeoutMs(READ_TIMEOUT_MS)
-                .setAllowCrossProtocolRedirects(true)
-                .createDataSource(),
-            allowNetwork = allowNetwork,
-        )
+        override fun createDataSource(): DataSource {
+            val vpnCompat = EnhancedPrivacyPreferences.isVpnCompatibilityCached()
+            return ChunkedStreamDataSource(
+                // No factory-level setUserAgent: DefaultHttpDataSource applies the
+                // userAgent field last and would overwrite the per-request
+                // User-Agent set in open().
+                DefaultHttpDataSource.Factory()
+                    .setConnectTimeoutMs(if (vpnCompat) VPN_CONNECT_TIMEOUT_MS else CONNECT_TIMEOUT_MS)
+                    .setReadTimeoutMs(if (vpnCompat) VPN_READ_TIMEOUT_MS else READ_TIMEOUT_MS)
+                    .setAllowCrossProtocolRedirects(true)
+                    .createDataSource(),
+                allowNetwork = allowNetwork,
+            )
+        }
     }
 
     companion object {
@@ -62,6 +65,8 @@ class ChunkedStreamDataSource private constructor(
         private const val CHUNK_SIZE_BYTES = 10L * 1024 * 1024
         private const val CONNECT_TIMEOUT_MS = 15_000
         private const val READ_TIMEOUT_MS = 15_000
+        private const val VPN_CONNECT_TIMEOUT_MS = 20_000
+        private const val VPN_READ_TIMEOUT_MS = 25_000
         private const val UNSET = C.LENGTH_UNSET.toLong()
 
         private val CONTENT_RANGE_REGEX = Regex("""bytes (\d+)-(\d+)/(\d+|\*)""")

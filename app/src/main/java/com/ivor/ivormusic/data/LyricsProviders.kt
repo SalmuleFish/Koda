@@ -38,11 +38,12 @@ internal interface RemoteLyricsProvider {
 }
 
 internal class LyricsHttpClient {
-    private val client = OkHttpClient.Builder()
-        .connectTimeout(7, TimeUnit.SECONDS)
-        .readTimeout(7, TimeUnit.SECONDS)
-        .callTimeout(9, TimeUnit.SECONDS)
-        .build()
+    private val client = VpnNetworkSupport.applyTo(
+        OkHttpClient.Builder()
+            .connectTimeout(7, TimeUnit.SECONDS)
+            .readTimeout(7, TimeUnit.SECONDS)
+            .callTimeout(9, TimeUnit.SECONDS)
+    ).build()
 
     suspend fun get(baseUrl: String, parameters: Map<String, Any?> = emptyMap()): HttpPayload {
         val builder = Uri.parse(baseUrl).buildUpon()

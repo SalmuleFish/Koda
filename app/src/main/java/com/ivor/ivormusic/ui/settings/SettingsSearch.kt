@@ -564,14 +564,6 @@ internal fun buildSettingsSearchIndex(
         )
     ) { onOpenPage(SettingsPage.PLAYBACK) }
     entry(
-        "discord_presence", stringResource(R.string.sp_discord_presence), stringResource(R.string.settings_playback_and_quality),
-        Icons.Rounded.Public,
-        listOf(
-            "discord", "rich presence", "rpc", "now playing", "status",
-            "listening to", "profile", "integration"
-        )
-    ) { onOpenPage(SettingsPage.PLAYBACK) }
-    entry(
         "music_q_wifi", stringResource(R.string.sp_music_quality_wifi), stringResource(R.string.settings_playback_and_quality),
         Icons.Rounded.MusicNote,
         listOf("bitrate", "audio", "sound", "data saver", "high", "normal", "kbps")
@@ -925,11 +917,19 @@ internal fun buildSettingsSearchIndex(
     ) { onOpenPage(SettingsPage.ENHANCED_PRIVACY) }
     entry(
         "ep_vpn_compat", stringResource(R.string.ep_vpn_compat_title), stringResource(R.string.ep_title), Icons.Rounded.Security,
-        listOf("warp", "vpn", "cloudflare", "ipv4", "timeout")
+        listOf("warp", "vpn", "cloudflare", "ipv4", "ipv6", "timeout")
+    ) { onOpenPage(SettingsPage.ENHANCED_PRIVACY) }
+    entry(
+        "ep_force_http11", stringResource(R.string.ep_force_http11_title), stringResource(R.string.ep_title), Icons.Rounded.Security,
+        listOf("http", "http1", "http2", "warp", "vpn", "cloudflare", "protocol")
     ) { onOpenPage(SettingsPage.ENHANCED_PRIVACY) }
     entry(
         "ep_reset_net", stringResource(R.string.ep_reset_net_title), stringResource(R.string.ep_title), Icons.Rounded.Security,
         listOf("visitor", "identity", "network", "vpn", "sockets", "ip")
+    ) { onOpenPage(SettingsPage.ENHANCED_PRIVACY) }
+    entry(
+        "ep_diag", stringResource(R.string.ep_diag_title), stringResource(R.string.ep_title), Icons.Rounded.Security,
+        listOf("diagnostic", "diagnostico", "test", "vpn", "warp", "dns", "ipv6", "ipv4", "network", "red")
     ) { onOpenPage(SettingsPage.ENHANCED_PRIVACY) }
     entry(
         "ep_screen_privacy", stringResource(R.string.ep_screen_privacy_title), stringResource(R.string.ep_title), Icons.Rounded.Security,

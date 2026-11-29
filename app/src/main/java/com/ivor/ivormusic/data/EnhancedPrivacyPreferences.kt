@@ -2,7 +2,6 @@ package com.ivor.ivormusic.data
 
 import android.content.Context
 import com.ivor.ivormusic.data.stream.VisitorIdentity
-import com.ivor.ivormusic.data.youtube.YouTubeHttp
 import com.ivor.ivormusic.util.KLog
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -16,11 +15,17 @@ import kotlinx.coroutines.flow.asStateFlow
  */
 data class EnhancedPrivacyConfig(
     val vpnCompatibility: Boolean = false,
+    val forceHttp11: Boolean = false,
     val screenPrivacy: Boolean = true,
     val resetIdentityOnNetworkChange: Boolean = false,
 ) {
     val activeCount: Int
-        get() = listOf(vpnCompatibility, screenPrivacy, resetIdentityOnNetworkChange).count { it }
+        get() = listOf(
+            vpnCompatibility,
+            forceHttp11,
+            screenPrivacy,
+            resetIdentityOnNetworkChange,
+        ).count { it }
 }
 
 object EnhancedPrivacyPreferences {
@@ -28,6 +33,7 @@ object EnhancedPrivacyPreferences {
     private const val TAG = "EnhancedPrivacy"
     private const val PREFS_NAME = "ivor_music_theme_prefs"
     private const val KEY_VPN_COMPAT = "ep_vpn_compatibility"
+    private const val KEY_FORCE_HTTP11 = "ep_force_http11"
     private const val KEY_SCREEN_PRIVACY = "ep_screen_privacy"
     private const val KEY_RESET_ON_NET_CHANGE = "ep_reset_on_network_change"
 
@@ -35,6 +41,20 @@ object EnhancedPrivacyPreferences {
 
     @Volatile
     private var sharedFlow: MutableStateFlow<EnhancedPrivacyConfig>? = null
+
+    @Volatile
+    private var vpnCompatCached: Boolean = false
+
+    @Volatile
+    private var forceHttp11Cached: Boolean = false
+
+    fun init(context: Context) {
+        config(context)
+    }
+
+    fun isVpnCompatibilityCached(): Boolean = vpnCompatCached
+
+    fun isForceHttp11Cached(): Boolean = forceHttp11Cached
 
     fun config(context: Context): StateFlow<EnhancedPrivacyConfig> {
         sharedFlow?.let { return it.asStateFlow() }
@@ -47,13 +67,26 @@ object EnhancedPrivacyPreferences {
         val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         return EnhancedPrivacyConfig(
             vpnCompatibility = prefs.getBoolean(KEY_VPN_COMPAT, false),
+            forceHttp11 = prefs.getBoolean(KEY_FORCE_HTTP11, false),
             screenPrivacy = prefs.getBoolean(KEY_SCREEN_PRIVACY, true),
             resetIdentityOnNetworkChange = prefs.getBoolean(KEY_RESET_ON_NET_CHANGE, false),
-        )
+        ).also { cfg ->
+            vpnCompatCached = cfg.vpnCompatibility
+            forceHttp11Cached = cfg.forceHttp11
+        }
     }
 
     fun setVpnCompatibility(context: Context, enabled: Boolean) {
+        vpnCompatCached = enabled
         update(context, KEY_VPN_COMPAT, enabled) { it.copy(vpnCompatibility = enabled) }
+        VpnNetworkSupport.resetAdaptiveFamily()
+        VpnNetworkSupport.evictAllPoolsAsync()
+    }
+
+    fun setForceHttp11(context: Context, enabled: Boolean) {
+        forceHttp11Cached = enabled
+        update(context, KEY_FORCE_HTTP11, enabled) { it.copy(forceHttp11 = enabled) }
+        VpnNetworkSupport.evictAllPoolsAsync()
     }
 
     fun setScreenPrivacy(context: Context, enabled: Boolean) {
@@ -67,17 +100,17 @@ object EnhancedPrivacyPreferences {
     }
 
     /**
-     * Evict pooled HTTP sockets and drop the anonymous `visitorData` token so
-     * the next request opens fresh connections over the current network/VPN.
+     * Evict pooled HTTP sockets asynchronously and drop the anonymous
+     * `visitorData` token and connection verdicts so the next request opens
+     * fresh connections over the current network/VPN.
      */
     fun resetNetworkAndIdentity(context: Context) {
         val app = context.applicationContext
-        runCatching { YouTubeHttp.evictConnections() }
-        runCatching {
-            VisitorIdentity.forget(app)
-            VisitorIdentity.resetReplacementBudget()
-        }
-        KLog.i(TAG, "Evicted HTTP connection pool and reset visitorData identity")
+        VpnNetworkSupport.resetAdaptiveFamily()
+        VpnNetworkSupport.evictAllPoolsAsync()
+        runCatching { VisitorIdentity.forget(app) }
+        runCatching { YouTubeRepository.forgetConnectionVerdicts() }
+        KLog.i(TAG, "Scheduled HTTP pool eviction and reset visitorData/connection verdicts")
     }
 
     private fun update(
@@ -93,6 +126,8 @@ object EnhancedPrivacyPreferences {
             .apply()
         val current = sharedFlow?.value ?: read(app)
         val updated = transform(current)
+        vpnCompatCached = updated.vpnCompatibility
+        forceHttp11Cached = updated.forceHttp11
         synchronized(lock) {
             val flow = sharedFlow ?: MutableStateFlow(updated).also { sharedFlow = it }
             flow.value = updated

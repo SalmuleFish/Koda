@@ -38,8 +38,8 @@ import org.json.JSONObject
  */
 internal class VisitorIdentity(
     context: Context,
-    private val quickHttp: OkHttpClient,
-    private val pageHttp: OkHttpClient,
+    private val quickHttpProvider: () -> OkHttpClient,
+    private val pageHttpProvider: () -> OkHttpClient,
     private val webClientVersion: String,
     private val browserUserAgent: String,
     private val region: () -> String,
@@ -251,7 +251,7 @@ internal class VisitorIdentity(
             .post(body.toRequestBody("application/json".toMediaType()))
             .addHeader("User-Agent", browserUserAgent)
             .build()
-        val json = quickHttp.newCall(request).execute().use { it.body?.string().orEmpty() }
+        val json = quickHttpProvider().newCall(request).execute().use { it.body?.string().orEmpty() }
         // The response URL-encodes the token's base64 padding; /player wants
         // the raw token.
         JSONObject(json)
@@ -277,7 +277,7 @@ internal class VisitorIdentity(
             .addHeader("User-Agent", browserUserAgent)
             .addHeader("Accept-Language", "en-US,en;q=0.9")
             .build()
-        val html = pageHttp.newCall(request).execute().use { it.body?.string().orEmpty() }
+        val html = pageHttpProvider().newCall(request).execute().use { it.body?.string().orEmpty() }
         BOOTSTRAP_TOKEN.find(html)
             ?.groupValues?.get(1)
             ?.replace("\\u003d", "=")

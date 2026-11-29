@@ -26,7 +26,9 @@ class YouTubeAuthViewModel(private val sessionManager: SessionManager) : ViewMod
         val cookies = CookieManager.getInstance().getCookie(url)
         if (cookies != null && isLoginSuccessful(cookies)) {
             sessionManager.startSession(cookies)
-            CookieManager.getInstance().flush()
+            CookieManager.getInstance().removeAllCookies {
+                CookieManager.getInstance().flush()
+            }
             _isLoggedIn.value = true
         }
     }

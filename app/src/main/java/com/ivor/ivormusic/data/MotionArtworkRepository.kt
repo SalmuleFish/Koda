@@ -25,9 +25,11 @@ import kotlin.coroutines.resumeWithException
 internal class MotionArtworkRepository(context: Context) {
     private val tokenFile = File(context.cacheDir, "motion-artwork-web-token")
     private val lock = Mutex()
-    private val client = OkHttpClient.Builder().connectTimeout(8, TimeUnit.SECONDS)
-        .readTimeout(8, TimeUnit.SECONDS).callTimeout(12, TimeUnit.SECONDS)
-        .followRedirects(false).followSslRedirects(false).build()
+    private val client = VpnNetworkSupport.applyTo(
+        OkHttpClient.Builder().connectTimeout(8, TimeUnit.SECONDS)
+            .readTimeout(8, TimeUnit.SECONDS).callTimeout(12, TimeUnit.SECONDS)
+            .followRedirects(false).followSslRedirects(false)
+    ).build()
     private data class CachedArtwork(val urls: List<String>, val until: Long)
     /** Keyed by tier as well as track: changing the picker must not serve the old rendition for six hours. */
     private data class Key(val track: MotionArtworkResolver.Track, val quality: MotionArtworkQuality)

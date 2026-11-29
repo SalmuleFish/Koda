@@ -27,7 +27,7 @@ import okhttp3.Request
  * starting.
  */
 internal class StreamProbe(
-    private val http: OkHttpClient,
+    private val httpProvider: () -> OkHttpClient,
     private val browserUserAgent: String,
 ) {
     /**
@@ -43,7 +43,7 @@ internal class StreamProbe(
                 .addHeader("User-Agent", userAgentForStreamUrl(url, browserUserAgent))
                 .addHeader("Range", "bytes=$offset-$offset")
                 .build()
-            http.newCall(request).execute().use { response ->
+            httpProvider().newCall(request).execute().use { response ->
                 when (response.code) {
                     206 -> true
                     403 -> false

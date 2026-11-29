@@ -1404,29 +1404,6 @@ internal fun PlaybackSettingsPage(
         }
 
         item {
-            SettingsSection(title = stringResource(R.string.sp_integrations)) {
-                SettingsCard {
-                    // Shows what is playing on the user's Discord profile
-                    // through the Discord app itself. Needs no account in
-                    // Koda - it publishes as the Koda application - so the
-                    // copy says exactly that.
-                    SettingsToggleRow(
-                        icon = Icons.Rounded.Public,
-                        title = stringResource(R.string.sp_discord_presence),
-                        subtitle = if (discordPresence) {
-                            stringResource(R.string.sp_discord_presence_sub_on)
-                        } else {
-                            stringResource(R.string.sp_discord_presence_sub_off)
-                        },
-                        enabled = discordPresence,
-                        onToggle = onDiscordPresenceToggle,
-                        explanation = stringResource(R.string.si_discord)
-                    )
-                }
-            }
-        }
-
-        item {
             SettingsSection(title = stringResource(R.string.sp_streaming_quality)) {
                 SettingsCard {
                     Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {

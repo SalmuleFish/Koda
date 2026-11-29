@@ -36,11 +36,12 @@ class ReturnDislikeRepository {
         const val API_HOST = "returnyoutubedislikeapi.com"
         private const val API_BASE = "https://$API_HOST"
         private const val USER_AGENT = "Koda Android (https://github.com/Ivorisnoob/Koda)"
-        private val client = OkHttpClient.Builder()
-            .connectTimeout(6, TimeUnit.SECONDS)
-            .readTimeout(6, TimeUnit.SECONDS)
-            .callTimeout(8, TimeUnit.SECONDS)
-            .build()
+        private val client = VpnNetworkSupport.applyTo(
+            OkHttpClient.Builder()
+                .connectTimeout(6, TimeUnit.SECONDS)
+                .readTimeout(6, TimeUnit.SECONDS)
+                .callTimeout(8, TimeUnit.SECONDS)
+        ).build()
         private val cache = object : LinkedHashMap<String, Long>(64, 0.75f, true) {
             override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Long>) = size > 200
         }

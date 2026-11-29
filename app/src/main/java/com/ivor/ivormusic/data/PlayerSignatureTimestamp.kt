@@ -41,7 +41,7 @@ import okhttp3.Request
  */
 internal class PlayerSignatureTimestamp(
     context: Context,
-    private val client: OkHttpClient,
+    private val clientProvider: () -> OkHttpClient,
 ) {
     private val prefs = context.applicationContext
         .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -126,7 +126,7 @@ internal class PlayerSignatureTimestamp(
             .url(url)
             .addHeader("User-Agent", BROWSER_USER_AGENT)
             .build()
-        return client.newCall(request).execute().use { response ->
+        return clientProvider().newCall(request).execute().use { response ->
             if (response.isSuccessful) response.body?.string() else null
         }
     }

@@ -14,9 +14,14 @@ import java.io.IOException
  * This is required to initialize NewPipe and supports cookie injection for authenticated requests.
  */
 class NewPipeDownloaderImpl(
-    private val client: OkHttpClient,
+    private val clientProvider: () -> OkHttpClient,
     private val sessionManager: SessionManager? = null
 ) : Downloader() {
+
+    constructor(
+        client: OkHttpClient,
+        sessionManager: SessionManager? = null
+    ) : this({ client }, sessionManager)
 
     override fun execute(request: ExtractorRequest): Response {
         val httpMethod = request.httpMethod()
@@ -60,7 +65,7 @@ class NewPipeDownloaderImpl(
         }
 
         try {
-            val response = client.newCall(requestBuilder.build()).execute()
+            val response = clientProvider().newCall(requestBuilder.build()).execute()
             
             if (response.code == 429) {
                 // Record it before throwing. This was the only place in the app

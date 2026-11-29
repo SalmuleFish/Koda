@@ -146,8 +146,6 @@ class MainActivity : ComponentActivity() {
     private var appTimeLocked by androidx.compose.runtime.mutableStateOf(false)
     private var foregroundedAtMs = 0L
     private var appTimeTicker: kotlinx.coroutines.Job? = null
-    private var privacyNetworkCallback: android.net.ConnectivityManager.NetworkCallback? = null
-    private var lastActiveNetworkHandle: Long? = null
 
     private fun applyScreenPrivacy(enabled: Boolean) {
         if (enabled) {
@@ -158,24 +156,6 @@ class MainActivity : ComponentActivity() {
         } else {
             window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
         }
-    }
-
-    private fun registerPrivacyNetworkCallback() {
-        val cm = getSystemService(android.net.ConnectivityManager::class.java) ?: return
-        val callback = object : android.net.ConnectivityManager.NetworkCallback() {
-            override fun onAvailable(network: android.net.Network) {
-                val handle = network.networkHandle
-                val prev = lastActiveNetworkHandle
-                lastActiveNetworkHandle = handle
-                if (prev != null && prev != handle &&
-                    com.ivor.ivormusic.data.EnhancedPrivacyPreferences.read(applicationContext).resetIdentityOnNetworkChange
-                ) {
-                    com.ivor.ivormusic.data.EnhancedPrivacyPreferences.resetNetworkAndIdentity(applicationContext)
-                }
-            }
-        }
-        privacyNetworkCallback = callback
-        runCatching { cm.registerDefaultNetworkCallback(callback) }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -195,7 +175,6 @@ class MainActivity : ComponentActivity() {
                 applyScreenPrivacy(cfg.screenPrivacy)
             }
         }
-        registerPrivacyNetworkCallback()
 
         // A fresh launch from the launcher opens in the mode the user chose in
         // Settings. Not on a recreation (rotation, theme change), and not for a

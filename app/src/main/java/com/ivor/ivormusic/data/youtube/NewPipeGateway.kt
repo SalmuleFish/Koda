@@ -37,7 +37,7 @@ internal class NewPipeGateway(
         synchronized(newPipeInitLock) {
             if (!isInitialized) {
                 try {
-                    NewPipe.init(NewPipeDownloaderImpl(http.newPipeClient, sessionManager))
+                    NewPipe.init(NewPipeDownloaderImpl({ http.newPipeClient }, sessionManager))
                 } catch (cancelled: kotlinx.coroutines.CancellationException) {
                     throw cancelled
                 } catch (_: Exception) {
