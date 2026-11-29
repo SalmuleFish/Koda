@@ -2997,6 +2997,8 @@
     <string name="ep_vpn_compat_sub">Use adaptive IPv4/IPv6 failover, active-network DNS fallback, and extended timeouts for tunnels like Cloudflare WARP</string>
     <string name="ep_force_http11_title">Force HTTP/1.1</string>
     <string name="ep_force_http11_sub">Disable HTTP/2 multiplexing on YouTube calls to avoid stalled connections over VPNs or Cloudflare WARP</string>
+    <string name="ep_wifi_only_title">Wi-Fi only (block mobile data)</string>
+    <string name="ep_wifi_only_sub">Block all network traffic on cellular networks while staying compatible with Wi-Fi + VPN / WARP</string>
     <string name="ep_reset_net_title">Reset identity on network change</string>
     <string name="ep_reset_net_sub">Close pooled sockets and refresh anonymous visitor token when switching Wi-Fi, data, or VPN</string>
     <string name="ep_reset_now_title">Reset network &amp; identity now</string>

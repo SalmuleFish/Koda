@@ -2680,6 +2680,8 @@
     <string name="ep_vpn_compat_sub">Usa conmutación adaptable IPv4/IPv6, respaldo DNS de red activa y tiempos de espera ampliados para túneles como Cloudflare WARP</string>
     <string name="ep_force_http11_title">Forzar HTTP/1.1</string>
     <string name="ep_force_http11_sub">Desactiva HTTP/2 en las peticiones a YouTube para evitar bloqueos sobre VPN o Cloudflare WARP</string>
+    <string name="ep_wifi_only_title">Solo Wi-Fi (bloquear datos móviles)</string>
+    <string name="ep_wifi_only_sub">Bloquea todo el tráfico de red en datos móviles manteniendo compatibilidad con Wi-Fi + VPN / WARP</string>
     <string name="ep_reset_net_title">Reiniciar identidad al cambiar de red</string>
     <string name="ep_reset_net_sub">Cierra sockets en caché y renueva el token anónimo al cambiar entre Wi-Fi, datos o VPN</string>
     <string name="ep_reset_now_title">Reiniciar red e identidad ahora</string>

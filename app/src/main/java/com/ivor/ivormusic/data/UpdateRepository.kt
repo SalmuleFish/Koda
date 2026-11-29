@@ -169,11 +169,12 @@ class UpdateRepository {
             val checkedAtMs: Long,
         )
         @Volatile private var cachedCheck: CachedCheck? = null
-        private val client = OkHttpClient.Builder()
-            .connectTimeout(10, TimeUnit.SECONDS)
-            .readTimeout(10, TimeUnit.SECONDS)
-            .callTimeout(15, TimeUnit.SECONDS)
-            .build()
+        private val client = VpnNetworkSupport.applyTo(
+            OkHttpClient.Builder()
+                .connectTimeout(10, TimeUnit.SECONDS)
+                .readTimeout(10, TimeUnit.SECONDS)
+                .callTimeout(15, TimeUnit.SECONDS)
+        ).build()
 
         /**
          * Get the device's primary ABI

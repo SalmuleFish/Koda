@@ -121,6 +121,9 @@ class ChunkedStreamDataSource private constructor(
         if (!allowNetwork()) {
             throw java.io.IOException("Local only mode is on: network disabled")
         }
+        if (!VpnNetworkSupport.isNetworkAllowedByPolicy()) {
+            throw java.io.IOException("Wi-Fi only mode is on: mobile data blocked")
+        }
         delegate.setRequestProperty(
             "User-Agent",
             YouTubeRepository.uaForPlaybackUri(dataSpec.uri)
@@ -203,6 +206,9 @@ class ChunkedStreamDataSource private constructor(
      * the file, so [read] can report a clean end of input.
      */
     private fun openChunk() {
+        if (!VpnNetworkSupport.isNetworkAllowedByPolicy()) {
+            throw java.io.IOException("Wi-Fi only mode is on: mobile data blocked")
+        }
         val spec = checkNotNull(currentSpec)
         val end = effectiveEnd()
         val maxLen = if (end != UNSET) end - position else Long.MAX_VALUE

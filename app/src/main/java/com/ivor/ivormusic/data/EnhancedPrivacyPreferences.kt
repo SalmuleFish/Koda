@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.asStateFlow
 data class EnhancedPrivacyConfig(
     val vpnCompatibility: Boolean = false,
     val forceHttp11: Boolean = false,
+    val wifiOnly: Boolean = false,
     val screenPrivacy: Boolean = true,
     val resetIdentityOnNetworkChange: Boolean = false,
 ) {
@@ -23,6 +24,7 @@ data class EnhancedPrivacyConfig(
         get() = listOf(
             vpnCompatibility,
             forceHttp11,
+            wifiOnly,
             screenPrivacy,
             resetIdentityOnNetworkChange,
         ).count { it }
@@ -34,6 +36,7 @@ object EnhancedPrivacyPreferences {
     private const val PREFS_NAME = "ivor_music_theme_prefs"
     private const val KEY_VPN_COMPAT = "ep_vpn_compatibility"
     private const val KEY_FORCE_HTTP11 = "ep_force_http11"
+    private const val KEY_WIFI_ONLY = "ep_wifi_only"
     private const val KEY_SCREEN_PRIVACY = "ep_screen_privacy"
     private const val KEY_RESET_ON_NET_CHANGE = "ep_reset_on_network_change"
 
@@ -48,6 +51,9 @@ object EnhancedPrivacyPreferences {
     @Volatile
     private var forceHttp11Cached: Boolean = false
 
+    @Volatile
+    private var wifiOnlyCached: Boolean = false
+
     fun init(context: Context) {
         config(context)
     }
@@ -55,6 +61,8 @@ object EnhancedPrivacyPreferences {
     fun isVpnCompatibilityCached(): Boolean = vpnCompatCached
 
     fun isForceHttp11Cached(): Boolean = forceHttp11Cached
+
+    fun isWifiOnlyCached(): Boolean = wifiOnlyCached
 
     fun config(context: Context): StateFlow<EnhancedPrivacyConfig> {
         sharedFlow?.let { return it.asStateFlow() }
@@ -68,11 +76,13 @@ object EnhancedPrivacyPreferences {
         return EnhancedPrivacyConfig(
             vpnCompatibility = prefs.getBoolean(KEY_VPN_COMPAT, false),
             forceHttp11 = prefs.getBoolean(KEY_FORCE_HTTP11, false),
+            wifiOnly = prefs.getBoolean(KEY_WIFI_ONLY, false),
             screenPrivacy = prefs.getBoolean(KEY_SCREEN_PRIVACY, true),
             resetIdentityOnNetworkChange = prefs.getBoolean(KEY_RESET_ON_NET_CHANGE, false),
         ).also { cfg ->
             vpnCompatCached = cfg.vpnCompatibility
             forceHttp11Cached = cfg.forceHttp11
+            wifiOnlyCached = cfg.wifiOnly
         }
     }
 
@@ -86,6 +96,12 @@ object EnhancedPrivacyPreferences {
     fun setForceHttp11(context: Context, enabled: Boolean) {
         forceHttp11Cached = enabled
         update(context, KEY_FORCE_HTTP11, enabled) { it.copy(forceHttp11 = enabled) }
+        VpnNetworkSupport.evictAllPoolsAsync()
+    }
+
+    fun setWifiOnly(context: Context, enabled: Boolean) {
+        wifiOnlyCached = enabled
+        update(context, KEY_WIFI_ONLY, enabled) { it.copy(wifiOnly = enabled) }
         VpnNetworkSupport.evictAllPoolsAsync()
     }
 
@@ -128,6 +144,7 @@ object EnhancedPrivacyPreferences {
         val updated = transform(current)
         vpnCompatCached = updated.vpnCompatibility
         forceHttp11Cached = updated.forceHttp11
+        wifiOnlyCached = updated.wifiOnly
         synchronized(lock) {
             val flow = sharedFlow ?: MutableStateFlow(updated).also { sharedFlow = it }
             flow.value = updated

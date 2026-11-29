@@ -27,6 +27,7 @@ import okhttp3.Call
 import okhttp3.ConnectionPool
 import okhttp3.Dns
 import okhttp3.EventListener
+import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
 import okhttp3.Request
@@ -60,6 +61,26 @@ internal fun orderAddressesForVpn(
     }
     ordered.addAll(other)
     return ordered
+}
+
+/**
+ * Pure policy check for Wi-Fi-only mode.
+ *
+ * When a VPN (such as Cloudflare WARP) is active, Android normally keeps the
+ * underlying transport (`TRANSPORT_WIFI` or `TRANSPORT_CELLULAR`) alongside
+ * `TRANSPORT_VPN`. If an OEM omits the underlying transport on a VPN network,
+ * fall back to whether the VPN is unmetered.
+ */
+internal fun isWifiOnlyNetworkAllowed(
+    hasWifiOrEthernet: Boolean,
+    hasCellular: Boolean,
+    hasVpn: Boolean,
+    isUnmetered: Boolean,
+): Boolean = when {
+    hasWifiOrEthernet -> true
+    hasCellular -> false
+    hasVpn -> isUnmetered
+    else -> false
 }
 
 /**
@@ -168,7 +189,7 @@ object VpnNetworkSupport {
         val cfg = EnhancedPrivacyPreferences.read(app)
         if (cfg.resetIdentityOnNetworkChange) {
             EnhancedPrivacyPreferences.resetNetworkAndIdentity(app)
-        } else if (cfg.vpnCompatibility || cfg.forceHttp11) {
+        } else if (cfg.vpnCompatibility || cfg.forceHttp11 || (cfg.wifiOnly && !isNetworkAllowedByPolicy(app))) {
             evictAllPoolsAsync()
         }
     }
@@ -194,6 +215,37 @@ object VpnNetworkSupport {
         ioScope.launch {
             evictAllPools()
         }
+    }
+
+    /**
+     * Returns true when network traffic is allowed under the Wi-Fi-only policy.
+     * Fails closed if Wi-Fi-only is enabled and the active network cannot be verified.
+     */
+    fun isNetworkAllowedByPolicy(context: Context? = appContext): Boolean {
+        if (!EnhancedPrivacyPreferences.isWifiOnlyCached()) return true
+        val ctx = context?.applicationContext ?: appContext ?: return false
+        val cm = ctx.getSystemService(ConnectivityManager::class.java) ?: return false
+        val active = cm.activeNetwork ?: return false
+        val caps = cm.getNetworkCapabilities(active) ?: return false
+        val hasWifiOrEthernet = caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
+            caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
+        val hasCellular = caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)
+        val hasVpn = caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
+        val isUnmetered = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED) ||
+            !cm.isActiveNetworkMetered
+        return isWifiOnlyNetworkAllowed(
+            hasWifiOrEthernet = hasWifiOrEthernet,
+            hasCellular = hasCellular,
+            hasVpn = hasVpn,
+            isUnmetered = isUnmetered,
+        )
+    }
+
+    val wifiOnlyInterceptor: Interceptor = Interceptor { chain ->
+        if (!isNetworkAllowedByPolicy()) {
+            throw IOException("Wi-Fi only mode is on: mobile data blocked")
+        }
+        chain.proceed(chain.request())
     }
 
     val adaptiveDns: Dns = object : Dns {
@@ -258,6 +310,7 @@ object VpnNetworkSupport {
         useSharedPool: Boolean = true,
     ): OkHttpClient.Builder {
         builder
+            .addInterceptor(wifiOnlyInterceptor)
             .dns(adaptiveDns)
             .eventListenerFactory(eventListenerFactory)
         if (useSharedPool) {
@@ -290,7 +343,8 @@ object VpnNetworkSupport {
         }
 
         val localOnly = ThemePreferences.isLocalOnly(app)
-        report.appendLine("Flags: localOnly=$localOnly | vpnCompat=${cfg.vpnCompatibility} | forceHttp11=${cfg.forceHttp11} | resetOnNet=${cfg.resetIdentityOnNetworkChange}")
+        val wifiAllowed = isNetworkAllowedByPolicy(app)
+        report.appendLine("Flags: localOnly=$localOnly | wifiOnly=${cfg.wifiOnly} (allowed=$wifiAllowed) | vpnCompat=${cfg.vpnCompatibility} | forceHttp11=${cfg.forceHttp11} | resetOnNet=${cfg.resetIdentityOnNetworkChange}")
         report.appendLine("State: preferFamily=${if (preferIpv6) "IPv6" else "IPv4"} | rateLimited=${YouTubeRateLimit.isHeld()} | botCheck=${YouTubeRepository.isBotCheckVerdictActive()}")
 
         var systemDnsOk = false
@@ -347,6 +401,7 @@ object VpnNetworkSupport {
         report.appendLine("Hints:")
         when {
             localOnly -> report.appendLine("- Local-only mode is ON and blocks all network requests.")
+            cfg.wifiOnly && !wifiAllowed -> report.appendLine("- Wi-Fi only mode is ON and blocked this non-Wi-Fi network.")
             !systemDnsOk && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && links?.isPrivateDnsActive == true ->
                 report.appendLine("- Private DNS (${links.privateDnsServerName ?: "active"}) with VPN often blackholes DNS. Try Private DNS = Off.")
             probeV4.error is SSLHandshakeException || probeV6.error is SSLHandshakeException || probeH11.error is SSLHandshakeException ->

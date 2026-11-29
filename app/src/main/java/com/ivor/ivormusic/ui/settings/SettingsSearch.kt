@@ -924,6 +924,10 @@ internal fun buildSettingsSearchIndex(
         listOf("http", "http1", "http2", "warp", "vpn", "cloudflare", "protocol")
     ) { onOpenPage(SettingsPage.ENHANCED_PRIVACY) }
     entry(
+        "ep_wifi_only", stringResource(R.string.ep_wifi_only_title), stringResource(R.string.ep_title), Icons.Rounded.Security,
+        listOf("wifi", "wi-fi", "mobile", "datos", "cellular", "movil", "offline", "warp", "vpn")
+    ) { onOpenPage(SettingsPage.ENHANCED_PRIVACY) }
+    entry(
         "ep_reset_net", stringResource(R.string.ep_reset_net_title), stringResource(R.string.ep_title), Icons.Rounded.Security,
         listOf("visitor", "identity", "network", "vpn", "sockets", "ip")
     ) { onOpenPage(SettingsPage.ENHANCED_PRIVACY) }

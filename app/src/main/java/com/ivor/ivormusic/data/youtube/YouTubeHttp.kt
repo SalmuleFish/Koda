@@ -45,6 +45,9 @@ internal class YouTubeHttp(
             if (ThemePreferences.isLocalOnly(context)) {
                 throw IOException("Local only mode is on: network disabled")
             }
+            if (!VpnNetworkSupport.isNetworkAllowedByPolicy(context)) {
+                throw IOException("Wi-Fi only mode is on: mobile data blocked")
+            }
             if (EnhancedPrivacyPreferences.isVpnCompatibilityCached()) {
                 // Fail over faster if one IP family is blackholed inside a VPN tunnel.
                 chain

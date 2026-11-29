@@ -15,6 +15,7 @@ import androidx.compose.material.icons.rounded.Screenshot
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.VpnKey
+import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -76,6 +77,14 @@ internal fun EnhancedPrivacySettingsPage(
                         subtitle = stringResource(R.string.ep_force_http11_sub),
                         enabled = config.forceHttp11,
                         onToggle = { EnhancedPrivacyPreferences.setForceHttp11(context, it) },
+                    )
+                    SettingsDivider()
+                    SettingsToggleRow(
+                        icon = Icons.Rounded.Wifi,
+                        title = stringResource(R.string.ep_wifi_only_title),
+                        subtitle = stringResource(R.string.ep_wifi_only_sub),
+                        enabled = config.wifiOnly,
+                        onToggle = { EnhancedPrivacyPreferences.setWifiOnly(context, it) },
                     )
                     SettingsDivider()
                     SettingsToggleRow(

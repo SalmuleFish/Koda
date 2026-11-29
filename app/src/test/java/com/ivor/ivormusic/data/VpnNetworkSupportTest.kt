@@ -2,6 +2,8 @@ package com.ivor.ivormusic.data
 
 import java.net.InetAddress
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class VpnNetworkSupportTest {
@@ -62,5 +64,17 @@ class VpnNetworkSupportTest {
             emptyList<InetAddress>(),
             orderAddressesForVpn(emptyList(), preferIpv6 = false),
         )
+    }
+
+    @Test
+    fun `wifi only policy allows wifi and wifi plus vpn while blocking cellular`() {
+        assertTrue(isWifiOnlyNetworkAllowed(hasWifiOrEthernet = true, hasCellular = false, hasVpn = false, isUnmetered = true))
+        assertTrue(isWifiOnlyNetworkAllowed(hasWifiOrEthernet = true, hasCellular = false, hasVpn = true, isUnmetered = true))
+        assertTrue(isWifiOnlyNetworkAllowed(hasWifiOrEthernet = false, hasCellular = false, hasVpn = true, isUnmetered = true))
+
+        assertFalse(isWifiOnlyNetworkAllowed(hasWifiOrEthernet = false, hasCellular = true, hasVpn = false, isUnmetered = false))
+        assertFalse(isWifiOnlyNetworkAllowed(hasWifiOrEthernet = false, hasCellular = true, hasVpn = true, isUnmetered = false))
+        assertFalse(isWifiOnlyNetworkAllowed(hasWifiOrEthernet = false, hasCellular = false, hasVpn = true, isUnmetered = false))
+        assertFalse(isWifiOnlyNetworkAllowed(hasWifiOrEthernet = false, hasCellular = false, hasVpn = false, isUnmetered = true))
     }
 }

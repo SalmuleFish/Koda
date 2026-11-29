@@ -180,6 +180,9 @@ internal class MotionArtworkSession private constructor(
             .setUpstreamDataSourceFactory(ResolvingDataSource.Factory(
                 DefaultHttpDataSource.Factory().setConnectTimeoutMs(8_000).setReadTimeoutMs(8_000)
             ) { dataSpec ->
+                if (!com.ivor.ivormusic.data.VpnNetworkSupport.isNetworkAllowedByPolicy(context)) {
+                    throw IOException("Wi-Fi only mode is on: mobile data blocked")
+                }
                 if (!MotionArtworkResolver.isMediaUrl(dataSpec.uri.toString())) throw IOException("Untrusted artwork media host")
                 dataSpec
             })))
