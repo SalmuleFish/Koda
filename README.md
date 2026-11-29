@@ -5,15 +5,11 @@
 <h1 align="center">Koda (Personal Hardened Build)</h1>
 
 > **Nota sobre esta versión / Personal Fork Notice:**
-> Este repositorio es un **fork privado y personal** basado en [Ivorisnoob/Koda](https://github.com/Ivorisnoob/Koda) (licencia GPL-3.0), compilado únicamente para uso personal con medidas adicionales de privacidad y seguridad:
-> - Tráfico en texto plano bloqueado (`cleartextTrafficPermitted="false"`, solo CAs del sistema) mediante `network_security_config.xml`.
-> - Backups automáticos en la nube y transferencia por dispositivo bloqueados (`android:allowBackup="false"` y exclusión total en `backup_rules.xml` / `data_extraction_rules.xml`).
-> - Permiso `MANAGE_EXTERNAL_STORAGE` y consultas `<queries>` de Discord eliminados del `AndroidManifest.xml`.
-> - Protección de pantalla activada (`FLAG_SECURE`) para evitar capturas y vistas previas en apps recientes.
-> - WebView de inicio de sesión endurecido (`allowFileAccess=false`, sin caché ni historial) con borrado inmediato de cookies al capturar la sesión cifrada.
-> - Letras remotas desactivadas por defecto (y limitadas únicamente a `LRCLIB` cuando se activan).
-> - Comprobación automática de actualizaciones contra GitHub desactivada y sin emisión de `logcat` en compilaciones Release.
-> - Fila de filtros de Suscripciones con desplazamiento horizontal para pantallas angostas y traducciones adicionales al español.
+> Este repositorio es un **fork privado y personal** de `SalmuleFish` basado en [Ivorisnoob/Koda](https://github.com/Ivorisnoob/Koda) (licencia GPL-3.0), compilado únicamente para uso personal, amigos y familiares con mejoras de seguridad, privacidad, idioma e interfaz:
+> - **Seguridad y privacidad de red:** Tráfico en texto plano bloqueado (`cleartextTrafficPermitted="false"`, solo CAs del sistema) mediante `network_security_config.xml`; backups automáticos en la nube y transferencia por dispositivo bloqueados (`android:allowBackup="false"` y exclusión total en `backup_rules.xml` / `data_extraction_rules.xml`); permiso `MANAGE_EXTERNAL_STORAGE` y consultas `<queries>` de Discord eliminados del `AndroidManifest.xml`.
+> - **Sesión, letras y logs endurecidos:** WebView de inicio de sesión endurecido (`allowFileAccess=false`, sin caché ni historial) con borrado inmediato de cookies al capturar la sesión cifrada; letras remotas desactivadas por defecto (y limitadas únicamente a `LRCLIB` cuando se activan); comprobación automática de actualizaciones contra GitHub desactivada y sin emisión de `logcat` en compilaciones Release.
+> - **Menú «Privacidad mejorada (Experimental)» en Ajustes:** Compatibilidad con VPN / Cloudflare WARP (DNS IPv4 primero y timeouts ampliados), reinicio automático y manual de sockets HTTP + token anónimo `visitorData` al cambiar de red/VPN, e interruptor en vivo para `FLAG_SECURE` (bloqueo de capturas de pantalla y vista previa en apps recientes, activo por defecto).
+> - **Interfaz y español completo:** Rediseño del reproductor de video en vertical (botón de Play estilizado sin encimarse con la pastilla de capítulo, título limpio sin caja al estar contraído, botones de acción deslizables sin recortes y espaciado optimizado para *A continuación*); fila de filtros de Suscripciones con desplazamiento horizontal; traducción completa al español (2,047 cadenas y 48 plurales adicionales) y tarjeta de fork personal en *Acerca de Koda*.
 > - **Claves privadas excluidas:** `keystore/` y `local.properties` están ignorados por `.gitignore` y nunca se suben al repositorio.
 
 <p align="center">
