@@ -29,11 +29,15 @@ Este es un **fork personal** mantenido por **[SalmuleFish](https://github.com/Sa
 
 ### Privacidad mejorada (Experimental)
 Nuevo apartado en **Ajustes** con controles opcionales que puedes activar o desactivar cuando quieras:
-- **Compatibilidad con VPN y Cloudflare WARP:** Prioriza rutas IPv4 y amplía los tiempos de espera para evitar cuelgues al usar túneles VPN.
-- **Reinicio de identidad al cambiar de red:** Cierra conexiones anteriores y renueva el identificador anónimo al cambiar entre Wi-Fi, datos móviles o VPN (además de un botón para hacerlo manualmente en cualquier momento).
+- **Compatibilidad con VPN y Cloudflare WARP:** Conmutación adaptable IPv4/IPv6, respaldo DNS de red activa y tiempos de espera ampliados en feeds, reproducción, imágenes y descargas para evitar cuelgues en túneles VPN.
+- **Forzar HTTP/1.1:** Desactiva la multiplexación HTTP/2 en las peticiones a YouTube cuando una VPN o túnel WARP bloquea conexiones persistentes.
+- **Solo Wi-Fi (bloquear datos móviles):** Bloquea todo el tráfico de red sobre datos móviles (con o sin WARP) manteniendo compatibilidad total con Wi-Fi + VPN/WARP.
+- **Diagnóstico de conexión y VPN:** Herramienta integrada para comprobar DNS, IPv4, IPv6 y HTTP/1.1 frente a HTTP/2 en tiempo real.
+- **Reinicio de identidad al cambiar de red:** Cierra conexiones anteriores en segundo plano y renueva el identificador anónimo al cambiar entre Wi-Fi, datos móviles o VPN (además de un botón para hacerlo manualmente en cualquier momento).
 - **Protección de pantalla:** Bloquea capturas de pantalla y oculta la vista previa en aplicaciones recientes.
 
 ### Interfaz e idioma
+- **Pistas de audio en español:** Los doblajes de YouTube se solicitan en el idioma del dispositivo y aparecen priorizados justo debajo de la pista original tanto en el reproductor como al descargar.
 - **Reproductor de video mejorado:** Controles despejados para que el botón de reproducción no se encime con los capítulos, título más limpio, barra de acciones deslizable sin recortes y mejor aprovechamiento del espacio para *A continuación*.
 - **Suscripciones en pantallas angostas:** Fila de filtros deslizable horizontalmente para acceder a todas las opciones sin que se aplasten.
 - **Traducción completa al español:** Interfaz, ajustes, mensajes y secciones traducidas al español.
