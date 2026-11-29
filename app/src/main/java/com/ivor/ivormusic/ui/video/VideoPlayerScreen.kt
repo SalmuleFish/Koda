@@ -1378,12 +1378,15 @@ fun PortraitPlayerContent(
                     onSeekForward = onSeekForward,
                     endButtonSize = 48.dp,
                     spacing = if (centreButtons == com.ivor.ivormusic.data.VideoCentreButtons.BOTH) 12.dp else 24.dp,
-                    modifier = Modifier.align(Alignment.Center),
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .padding(bottom = if (chapters.isNotEmpty()) 28.dp else 8.dp),
                 ) {
                     ExpressivePlayPauseButton(
                         isPlaying = isPlaying,
                         isBuffering = isBuffering,
-                        onClick = onPlayPause
+                        onClick = onPlayPause,
+                        size = 56.dp
                     )
                 }
                 
@@ -1393,7 +1396,7 @@ fun PortraitPlayerContent(
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
                         .background(Brush.verticalGradient(colors = listOf(Color.Transparent, Color.Black.copy(0.8f))))
-                        .padding(horizontal = 16.dp, vertical = 16.dp)
+                        .padding(horizontal = 12.dp, vertical = 8.dp)
                 ) {
                     if (chapters.isNotEmpty()) {
                         ChapterTitleChip(
@@ -1401,7 +1404,7 @@ fun PortraitPlayerContent(
                             currentPositionMs = currentPosition,
                             onClick = onOpenChapters
                         )
-                        Spacer(modifier = Modifier.height(6.dp))
+                        Spacer(modifier = Modifier.height(2.dp))
                     }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -1995,7 +1998,7 @@ private fun ChapterTitleChip(
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp),
-            modifier = Modifier.padding(start = 12.dp, end = 8.dp, top = 6.dp, bottom = 6.dp)
+            modifier = Modifier.padding(start = 10.dp, end = 6.dp, top = 4.dp, bottom = 4.dp)
         ) {
             Text(
                 text = title,
@@ -3336,7 +3339,7 @@ fun VideoInfoSection(
             contentPadding = PaddingValues(
                 start = 16.dp,
                 end = 16.dp,
-                top = 20.dp,
+                top = 12.dp,
                 // Scrolling clearance rather than a viewport inset: the list
                 // passes under the navigation bar and only its last item has to
                 // clear it. The parent no longer takes the bottom inset for the
@@ -3344,7 +3347,7 @@ fun VideoInfoSection(
                 bottom = 80.dp +
                     WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
             ),
-            verticalArrangement = Arrangement.spacedBy(20.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             if (part != VideoInfoPart.RELATED) {
             // Title & Stats Group
@@ -3426,7 +3429,7 @@ fun VideoInfoSection(
             // the list instead. Only ever entered when the response actually
             // carried collaborators, so an ordinary video is untouched.
             if (!isOffline) item(key = "channel") { Surface(
-                shape = RoundedCornerShape(20.dp),
+                shape = RoundedCornerShape(16.dp),
                 color = MaterialTheme.colorScheme.surfaceContainer,
                 modifier = Modifier.fillMaxWidth(),
                 onClick = if (isCollab) {
@@ -3467,14 +3470,14 @@ fun VideoInfoSection(
                                 model = video.channelIconUrl,
                                 contentDescription = null,
                                 modifier = Modifier
-                                    .size(48.dp)
+                                    .size(40.dp)
                                     .clip(CircleShape),
                                 contentScale = ContentScale.Crop
                             )
                         } else {
                             Box(
                                 modifier = Modifier
-                                    .size(48.dp)
+                                    .size(40.dp)
                                     .clip(CircleShape)
                                     .background(MaterialTheme.colorScheme.primaryContainer),
                                 contentAlignment = Alignment.Center
@@ -3586,7 +3589,7 @@ fun VideoInfoSection(
             // slides up on tap. The description lives in VideoTitleCard.
             if (!isLive && !isOffline) {
                 item(key = "about_${video.videoId}") { Surface(
-                    shape = RoundedCornerShape(20.dp),
+                    shape = RoundedCornerShape(16.dp),
                     color = MaterialTheme.colorScheme.surfaceContainer,
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -3597,7 +3600,7 @@ fun VideoInfoSection(
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(12.dp))
                             .clickable(enabled = commentsAvailable, onClick = onCommentsClick)
-                            .padding(16.dp),
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
@@ -4251,31 +4254,26 @@ private fun ActionDock(
     onListenAsMusic: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    Surface(
-        shape = RoundedCornerShape(24.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        modifier = modifier.fillMaxWidth()
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .padding(vertical = 2.dp)
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier
-                .horizontalScroll(rememberScrollState())
-                .padding(12.dp)
-        ) {
-            ExpressiveLikeDislikeGroup(
-                engagement = engagement,
-                onLikeClick = onLikeClick,
-                onDislikeClick = onDislikeClick,
-                dislikeCount = dislikeCount
-            )
-            DockSaveButton(onClick = onSaveClick)
-            if (showListenAsMusic) {
-                DockListenAsMusicButton(onClick = onListenAsMusic)
-            }
-            DockShareButton(video = video)
-            DockDownloadButton(video = video, onDownloadClick = onDownloadClick)
+        ExpressiveLikeDislikeGroup(
+            engagement = engagement,
+            onLikeClick = onLikeClick,
+            onDislikeClick = onDislikeClick,
+            dislikeCount = dislikeCount
+        )
+        DockSaveButton(onClick = onSaveClick)
+        if (showListenAsMusic) {
+            DockListenAsMusicButton(onClick = onListenAsMusic)
         }
+        DockShareButton(video = video)
+        DockDownloadButton(video = video, onDownloadClick = onDownloadClick)
     }
 }
 

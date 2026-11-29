@@ -76,8 +76,8 @@ internal fun VideoTitleCard(
     )
 
     Surface(
-        shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer,
+        shape = RoundedCornerShape(16.dp),
+        color = if (expanded) MaterialTheme.colorScheme.surfaceContainer else androidx.compose.ui.graphics.Color.Transparent,
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(
@@ -88,12 +88,15 @@ internal fun VideoTitleCard(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(20.dp))
+                    .clip(RoundedCornerShape(16.dp))
                     .clickable(enabled = canExpand) {
                         haptics.subtle()
                         expanded = !expanded
                     }
-                    .padding(16.dp),
+                    .padding(
+                        horizontal = if (expanded) 16.dp else 2.dp,
+                        vertical = if (expanded) 14.dp else 4.dp
+                    ),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Column(
