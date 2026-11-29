@@ -918,6 +918,24 @@ internal fun buildSettingsSearchIndex(
         )
     ) { onNavigateToTimeLimit() }
 
+    // Enhanced privacy (Experimental)
+    entry(
+        "enhanced_privacy", stringResource(R.string.ep_title), "System", Icons.Rounded.Security,
+        listOf("privacy", "privacidad", "warp", "vpn", "cloudflare", "ipv4", "flag_secure", "screenshot")
+    ) { onOpenPage(SettingsPage.ENHANCED_PRIVACY) }
+    entry(
+        "ep_vpn_compat", stringResource(R.string.ep_vpn_compat_title), stringResource(R.string.ep_title), Icons.Rounded.Security,
+        listOf("warp", "vpn", "cloudflare", "ipv4", "timeout")
+    ) { onOpenPage(SettingsPage.ENHANCED_PRIVACY) }
+    entry(
+        "ep_reset_net", stringResource(R.string.ep_reset_net_title), stringResource(R.string.ep_title), Icons.Rounded.Security,
+        listOf("visitor", "identity", "network", "vpn", "sockets", "ip")
+    ) { onOpenPage(SettingsPage.ENHANCED_PRIVACY) }
+    entry(
+        "ep_screen_privacy", stringResource(R.string.ep_screen_privacy_title), stringResource(R.string.ep_title), Icons.Rounded.Security,
+        listOf("screenshot", "capturas", "recents", "recientes", "flag_secure")
+    ) { onOpenPage(SettingsPage.ENHANCED_PRIVACY) }
+
     // About
     entry(
         "about", stringResource(R.string.settings_section_about), stringResource(R.string.settings_section_about), Icons.Rounded.Info,

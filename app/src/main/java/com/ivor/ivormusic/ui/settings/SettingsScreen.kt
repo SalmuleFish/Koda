@@ -288,7 +288,8 @@ internal enum class SettingsPage {
     VIDEO_PLAYER,
     VIDEO_FEED,
     VIDEO_SHADERS,
-    STANDBY;
+    STANDBY,
+    ENHANCED_PRIVACY;
 
     /**
      * Where back goes from this page. Most pages are opened from the hub;
@@ -1114,6 +1115,10 @@ fun SettingsScreen(
                 onBack = { page = SettingsPage.HUB }
             )
 
+            SettingsPage.ENHANCED_PRIVACY -> EnhancedPrivacySettingsPage(
+                onBack = { page = SettingsPage.HUB }
+            )
+
             SettingsPage.BACKUP -> {
                 // Leaving composition mid-work must not leave the hub locked.
                 DisposableEffect(Unit) { onDispose { backupBusy = false } }
@@ -1913,6 +1918,21 @@ private fun SettingsHub(
                             explanation = stringResource(R.string.si_hub_backup)
                         )
                         SettingsDivider()
+                        val enhancedPrivacy by com.ivor.ivormusic.data.EnhancedPrivacyPreferences.config(LocalContext.current).collectAsState()
+                        SettingsHubRow(
+                            icon = Icons.Rounded.Security,
+                            title = stringResource(R.string.ep_title),
+                            value = if (enhancedPrivacy.activeCount == 0) {
+                                stringResource(R.string.ep_hub_subtitle_off)
+                            } else {
+                                stringResource(R.string.ep_hub_subtitle_active, enhancedPrivacy.activeCount)
+                            },
+                            onClick = { onOpenPage(SettingsPage.ENHANCED_PRIVACY) },
+                            selected = selectedPage == SettingsPage.ENHANCED_PRIVACY,
+                            tint = MaterialTheme.colorScheme.primary,
+                            iconShape = MaterialShapes.Cookie12Sided.toShape(),
+                        )
+                        SettingsDivider()
                         SettingsHubRow(
                             icon = Icons.Rounded.Security,
                             title = stringResource(R.string.settings_advanced),
@@ -2530,6 +2550,9 @@ private fun ExpressiveAboutDialog(
     onNavigateToLicenses: () -> Unit
 ) {
     val context = LocalContext.current
+    val forkOwnerUsername = "SalmuleFish"
+    val forkOwnerUrl = "https://github.com/$forkOwnerUsername"
+    val forkOwnerAvatarUrl = "https://github.com/$forkOwnerUsername.png"
     val githubUrl = "https://github.com/${BuildConfig.GITHUB_REPO}"
     val developerUrl = "https://github.com/${BuildConfig.GITHUB_USERNAME}"
     val developerAvatarUrl = "https://github.com/${BuildConfig.GITHUB_USERNAME}.png"
@@ -2574,6 +2597,68 @@ private fun ExpressiveAboutDialog(
                     contentPadding = PaddingValues(20.dp, 12.dp, 20.dp, 24.dp),
                     verticalArrangement = Arrangement.spacedBy(20.dp),
                 ) {
+                    item {
+                        SettingsSection(title = stringResource(R.string.about_personal_fork_section)) {
+                            Surface(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(24.dp))
+                                    .clickable { context.openAboutLink(forkOwnerUrl) },
+                                shape = RoundedCornerShape(24.dp),
+                                color = MaterialTheme.colorScheme.tertiaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(18.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(58.dp)
+                                            .clip(MaterialShapes.Clover4Leaf.toShape())
+                                            .background(MaterialTheme.colorScheme.tertiary),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Icon(
+                                            Icons.Rounded.Person,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onTertiary,
+                                        )
+                                        if (!localOnly) {
+                                            AsyncImage(
+                                                model = ImageRequest.Builder(context)
+                                                    .data(forkOwnerAvatarUrl)
+                                                    .memoryCachePolicy(CachePolicy.ENABLED)
+                                                    .diskCachePolicy(CachePolicy.ENABLED)
+                                                    .memoryCacheKey(forkOwnerAvatarUrl)
+                                                    .diskCacheKey(forkOwnerAvatarUrl)
+                                                    .crossfade(true)
+                                                    .build(),
+                                                contentDescription = null,
+                                                contentScale = ContentScale.Crop,
+                                                modifier = Modifier.fillMaxSize(),
+                                            )
+                                        }
+                                    }
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = forkOwnerUsername,
+                                            style = MaterialTheme.typography.titleMedium,
+                                            fontWeight = FontWeight.Bold,
+                                        )
+                                        Text(
+                                            text = stringResource(R.string.about_personal_fork_subtitle, forkOwnerUsername),
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.78f),
+                                        )
+                                    }
+                                    Icon(Icons.Rounded.OpenInNew, contentDescription = null)
+                                }
+                            }
+                        }
+                    }
+
                     item {
                         Column(
                             modifier = Modifier.fillMaxWidth(),
@@ -2757,17 +2842,6 @@ private fun ExpressiveAboutDialog(
                     item {
                         SettingsSection(title = stringResource(R.string.about_project)) {
                             SettingsCard {
-                                SettingsRow(
-                                    icon = Icons.Rounded.SystemUpdate,
-                                    title = stringResource(R.string.action_check_updates),
-                                    subtitle = stringResource(R.string.about_update_subtitle),
-                                    onClick = {
-                                        onDismiss()
-                                        onNavigateToUpdate()
-                                    },
-                                    showChevron = true,
-                                )
-                                SettingsDivider()
                                 SettingsRow(
                                     icon = Icons.Rounded.Code,
                                     title = stringResource(R.string.about_source_code),

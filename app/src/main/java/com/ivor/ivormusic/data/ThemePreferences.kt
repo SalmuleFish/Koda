@@ -50,8 +50,8 @@ class ThemePreferences(context: Context) {
     fun readLyricsConfiguration(): LyricsConfiguration = LyricsConfiguration(
         providerOrder = prefs.getString(KEY_LYRICS_PROVIDER_ORDER, null)?.split(",")
             ?: LyricsConfiguration.DEFAULT_ORDER,
-        disabledProviders = prefs.getStringSet(KEY_LYRICS_DISABLED_PROVIDERS, emptySet()).orEmpty().toSet(),
-        remoteEnabled = prefs.getBoolean(KEY_LYRICS_REMOTE_ENABLED, true),
+        disabledProviders = prefs.getStringSet(KEY_LYRICS_DISABLED_PROVIDERS, LyricsConfiguration.DEFAULT_DISABLED_PROVIDERS).orEmpty().toSet(),
+        remoteEnabled = prefs.getBoolean(KEY_LYRICS_REMOTE_ENABLED, false),
         preferSynced = prefs.getBoolean(KEY_LYRICS_PREFER_SYNCED, true),
         allowPlainText = prefs.getBoolean(KEY_LYRICS_ALLOW_PLAIN_TEXT, true)
     ).normalized()
