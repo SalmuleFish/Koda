@@ -2,6 +2,7 @@ package com.ivor.ivormusic.util
 
 import android.content.Context
 import android.util.Log
+import com.ivor.ivormusic.BuildConfig
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -52,22 +53,22 @@ object KLog {
     private var bufferedChars = 0
 
     fun e(tag: String, message: String, error: Throwable? = null) {
-        Log.e(tag, message, error)
+        if (BuildConfig.DEBUG) Log.e(tag, message, error)
         record(Level.ERROR, tag, message, error)
     }
 
     fun w(tag: String, message: String, error: Throwable? = null) {
-        Log.w(tag, message, error)
+        if (BuildConfig.DEBUG) Log.w(tag, message, error)
         record(Level.WARN, tag, message, error)
     }
 
     fun i(tag: String, message: String, error: Throwable? = null) {
-        Log.i(tag, message, error)
+        if (BuildConfig.DEBUG) Log.i(tag, message, error)
         record(Level.INFO, tag, message, error)
     }
 
     fun d(tag: String, message: String, error: Throwable? = null) {
-        Log.d(tag, message, error)
+        if (BuildConfig.DEBUG) Log.d(tag, message, error)
         record(Level.DEBUG, tag, message, error)
     }
 

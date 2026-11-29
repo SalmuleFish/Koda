@@ -2813,4 +2813,6 @@
     <string name="recap_share_saved">Saved</string>
     <string name="recap_share_failed">Couldn\'t make the image. Try again.</string>
     <string name="recap_share_footer">KODA RECAP</string>
+    <string name="about_personal_fork_section">Personal fork</string>
+    <string name="about_personal_fork_subtitle">Personal build for %1$s, friends, and family · Open GitHub profile</string>
 </resources>

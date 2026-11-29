@@ -158,6 +158,10 @@ class MainActivity : ComponentActivity() {
         // system removes the splash itself and that code never runs.
         installSplashScreen()
         super.onCreate(savedInstanceState)
+        window.setFlags(
+            android.view.WindowManager.LayoutParams.FLAG_SECURE,
+            android.view.WindowManager.LayoutParams.FLAG_SECURE
+        )
 
         // A fresh launch from the launcher opens in the mode the user chose in
         // Settings. Not on a recreation (rotation, theme change), and not for a

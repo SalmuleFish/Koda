@@ -2,7 +2,19 @@
   <img src="icon.svg" width="120" alt="Koda logo"/>
 </p>
 
-<h1 align="center">Koda</h1>
+<h1 align="center">Koda (Personal Hardened Build)</h1>
+
+> **Nota sobre esta versión / Personal Fork Notice:**
+> Este repositorio es un **fork privado y personal** basado en [Ivorisnoob/Koda](https://github.com/Ivorisnoob/Koda) (licencia GPL-3.0), compilado únicamente para uso personal con medidas adicionales de privacidad y seguridad:
+> - Tráfico en texto plano bloqueado (`cleartextTrafficPermitted="false"`, solo CAs del sistema) mediante `network_security_config.xml`.
+> - Backups automáticos en la nube y transferencia por dispositivo bloqueados (`android:allowBackup="false"` y exclusión total en `backup_rules.xml` / `data_extraction_rules.xml`).
+> - Permiso `MANAGE_EXTERNAL_STORAGE` y consultas `<queries>` de Discord eliminados del `AndroidManifest.xml`.
+> - Protección de pantalla activada (`FLAG_SECURE`) para evitar capturas y vistas previas en apps recientes.
+> - WebView de inicio de sesión endurecido (`allowFileAccess=false`, sin caché ni historial) con borrado inmediato de cookies al capturar la sesión cifrada.
+> - Letras remotas desactivadas por defecto (y limitadas únicamente a `LRCLIB` cuando se activan).
+> - Comprobación automática de actualizaciones contra GitHub desactivada y sin emisión de `logcat` en compilaciones Release.
+> - Fila de filtros de Suscripciones con desplazamiento horizontal para pantallas angostas y traducciones adicionales al español.
+> - **Claves privadas excluidas:** `keystore/` y `local.properties` están ignorados por `.gitignore` y nunca se suben al repositorio.
 
 <p align="center">
   <b>A music and video player for Android, powered by YouTube Music.</b>

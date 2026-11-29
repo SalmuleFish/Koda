@@ -11,6 +11,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,6 +34,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -923,7 +925,10 @@ fun SubscriptionsContent(
 
                         if (!showPostsTab) item(key = "feed-controls") {
                             Row(
-                                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState())
+                                    .padding(horizontal = 16.dp),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 Box {
@@ -931,7 +936,13 @@ fun SubscriptionsContent(
                                         selected = feedPeriod != SubscriptionFeedPeriod.ALL,
                                         onClick = { showKindMenu = true },
                                         leadingIcon = { Icon(Icons.Rounded.FilterList, null, Modifier.size(18.dp)) },
-                                        label = { Text(feedPeriodLabel(feedPeriod)) }
+                                        label = {
+                                            Text(
+                                                text = feedPeriodLabel(feedPeriod),
+                                                maxLines = 1,
+                                                softWrap = false
+                                            )
+                                        }
                                     )
                                     DropdownMenu(expanded = showKindMenu, onDismissRequest = { showKindMenu = false }) {
                                         SubscriptionFeedPeriod.entries.forEach { period ->
@@ -962,14 +973,26 @@ fun SubscriptionsContent(
                                             Modifier.size(18.dp)
                                         )
                                     },
-                                    label = { Text(stringResource(R.string.sc_hide_watched)) }
+                                    label = {
+                                        Text(
+                                            text = stringResource(R.string.sc_hide_watched),
+                                            maxLines = 1,
+                                            softWrap = false
+                                        )
+                                    }
                                 )
                                 Box {
                                     FilterChip(
                                         selected = feedOrder != SubscriptionFeedOrder.NEWEST,
                                         onClick = { showOrderMenu = true },
                                         leadingIcon = { Icon(Icons.AutoMirrored.Rounded.Sort, null, Modifier.size(18.dp)) },
-                                        label = { Text(feedOrderLabel(feedOrder)) }
+                                        label = {
+                                            Text(
+                                                text = feedOrderLabel(feedOrder),
+                                                maxLines = 1,
+                                                softWrap = false
+                                            )
+                                        }
                                     )
                                     DropdownMenu(expanded = showOrderMenu, onDismissRequest = { showOrderMenu = false }) {
                                         SubscriptionFeedOrder.entries.forEach { order ->

@@ -3,8 +3,8 @@ package com.ivor.ivormusic.data
 /** Stable provider IDs, also matching the source credited on lyrics. */
 data class LyricsConfiguration(
     val providerOrder: List<String> = DEFAULT_ORDER,
-    val disabledProviders: Set<String> = emptySet(),
-    val remoteEnabled: Boolean = true,
+    val disabledProviders: Set<String> = DEFAULT_DISABLED_PROVIDERS,
+    val remoteEnabled: Boolean = false,
     val preferSynced: Boolean = true,
     val allowPlainText: Boolean = true
 ) {
@@ -18,5 +18,6 @@ data class LyricsConfiguration(
 
     companion object {
         val DEFAULT_ORDER = listOf("YouLyPlus", "BetterLyrics", "NetEase", "SimpMusic", "LRCLIB", "KuGou", "Unison")
+        val DEFAULT_DISABLED_PROVIDERS = setOf("YouLyPlus", "BetterLyrics", "NetEase", "SimpMusic", "KuGou", "Unison")
     }
 }

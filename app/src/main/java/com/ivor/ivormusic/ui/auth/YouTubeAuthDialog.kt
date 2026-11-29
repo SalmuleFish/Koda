@@ -4,6 +4,7 @@ import com.ivor.ivormusic.R
 
 import android.webkit.CookieManager
 import android.webkit.RenderProcessGoneDetail
+import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.view.ViewGroup
@@ -118,6 +119,11 @@ fun YouTubeAuthDialog(
                                 WebView(ctx).apply {
                                     settings.javaScriptEnabled = true
                                     settings.domStorageEnabled = true
+                                    settings.allowFileAccess = false
+                                    settings.allowContentAccess = false
+                                    settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+                                    settings.cacheMode = WebSettings.LOAD_NO_CACHE
+                                    settings.saveFormData = false
                                     webViewClient = object : WebViewClient() {
                                         private var completed = false
 
@@ -150,11 +156,13 @@ fun YouTubeAuthDialog(
                                                 } else {
                                                     sessionManager.startSession(cookies)
                                                 }
-                                            // Without this the jar only reaches disk on
-                                            // WebView's own schedule, so a process death
-                                            // right after signing in left nothing to
-                                            // refresh the session from later.
-                                                CookieManager.getInstance().flush()
+                                            // Clear WebView cookies and cache immediately so Google
+                                            // session cookies do not remain unencrypted on disk.
+                                                CookieManager.getInstance().removeAllCookies {
+                                                    CookieManager.getInstance().flush()
+                                                }
+                                                view?.clearCache(true)
+                                                view?.clearHistory()
                                                 onAuthSuccess()
                                             }
                                         }
@@ -181,6 +189,8 @@ fun YouTubeAuthDialog(
                             modifier = Modifier.fillMaxSize(),
                             onRelease = { webView ->
                                 webView.stopLoading()
+                                webView.clearCache(true)
+                                webView.clearHistory()
                                 webView.removeAllViews()
                                 runCatching { webView.destroy() }
                             }

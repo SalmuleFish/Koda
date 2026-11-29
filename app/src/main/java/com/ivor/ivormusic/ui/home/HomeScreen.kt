@@ -740,6 +740,9 @@ fun HomeScreen(
     val updateLifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
     val currentLocalOnly by rememberUpdatedState(localOnly)
     LaunchedEffect(updateLifecycleOwner) {
+        // Automatic update checks against GitHub are disabled in this hardened personal build.
+        return@LaunchedEffect
+        @Suppress("UNREACHABLE_CODE")
         if (BuildConfig.DEBUG) return@LaunchedEffect
         var lastCheckAtMs = 0L
         updateLifecycleOwner.lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
