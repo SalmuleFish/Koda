@@ -31,8 +31,8 @@ android {
         // platform did not gain until API 33.
         minSdk = 26
         targetSdk = 36
-        versionCode = 37
-        versionName = "5.4.5-ui"
+        versionCode = 38
+        versionName = "5.4.6"
         manifestPlaceholders["appLabel"] = "@string/app_name"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

@@ -74,6 +74,7 @@ import com.ivor.ivormusic.data.VideoQuality
 import com.ivor.ivormusic.data.YouTubeAudioTrack
 import com.ivor.ivormusic.data.YouTubeAudioTrackKind
 import com.ivor.ivormusic.data.YouTubeRepository
+import com.ivor.ivormusic.data.sortedForMenu
 import com.ivor.ivormusic.ui.downloads.formatDownloadSize
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -179,6 +180,7 @@ fun VideoDownloadSheet(
             val qualities = streams.qualities
             val tracks = streams.audioTracks
                 .filter { it.isOriginal || it.isMp4Audio }
+                .sortedForMenu(java.util.Locale.getDefault().language)
                 .takeIf { it.size > 1 }
                 .orEmpty()
             audioTracks = tracks

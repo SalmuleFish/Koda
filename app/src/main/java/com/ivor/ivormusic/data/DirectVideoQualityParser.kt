@@ -233,9 +233,34 @@ internal fun parseDirectAudioTracks(streamingData: JSONObject): List<YouTubeAudi
     }.sortedForMenu()
 }
 
-/** The original first, then by name, so the menu opens on the likely answer. */
-internal fun List<YouTubeAudioTrack>.sortedForMenu(): List<YouTubeAudioTrack> =
-    sortedWith(compareBy({ !it.isOriginal }, { it.displayName.lowercase() }))
+/** The original first, then preferred-language dubs, then by name. */
+internal fun List<YouTubeAudioTrack>.sortedForMenu(
+    preferredLanguage: String? = null,
+): List<YouTubeAudioTrack> {
+    val normalizedPref = preferredLanguage
+        ?.trim()
+        ?.substringBefore('-')
+        ?.substringBefore('_')
+        ?.lowercase()
+        ?.takeIf { it.isNotEmpty() && it != "und" }
+    return sortedWith(
+        compareBy<YouTubeAudioTrack>(
+            { !it.isOriginal },
+            { track ->
+                if (normalizedPref == null) {
+                    0
+                } else {
+                    val trackBase = track.languageTag
+                        ?.substringBefore('-')
+                        ?.substringBefore('_')
+                        ?.lowercase()
+                    if (trackBase == normalizedPref) 0 else 1
+                }
+            },
+            { it.displayName.lowercase() },
+        )
+    )
+}
 
 internal fun youTubeAudioTrackKind(acont: String?, isDefault: Boolean): YouTubeAudioTrackKind =
     when (acont) {

@@ -57,6 +57,7 @@ import com.ivor.ivormusic.data.VideoPlaybackCacheStream
 import com.ivor.ivormusic.data.VideoSeekPreview
 import com.ivor.ivormusic.data.YouTubeAudioTrack
 import com.ivor.ivormusic.data.YouTubeAudioTrackKind
+import com.ivor.ivormusic.data.sortedForMenu
 import com.ivor.ivormusic.R
 import com.ivor.ivormusic.data.VttCue
 import com.ivor.ivormusic.data.YouTubeRepository
@@ -2274,7 +2275,10 @@ class VideoPlayerViewModel(application: android.app.Application) : AndroidViewMo
             return
         }
         val selected = selectedDub()
-        _audioTracks.value = youtubeAudioTracks.map { track ->
+        val orderedTracks = youtubeAudioTracks.sortedForMenu(
+            java.util.Locale.getDefault().language
+        )
+        _audioTracks.value = orderedTracks.map { track ->
             PlayerTrackOption(
                 id = YOUTUBE_AUDIO_OPTION_PREFIX + track.id,
                 label = track.displayName,

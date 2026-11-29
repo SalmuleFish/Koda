@@ -59,6 +59,22 @@ class YouTubeAudioTracksTest {
         assertTrue(parseDirectAudioTracks(streamingData).isEmpty())
     }
 
+    @Test
+    fun `preferred language sorts immediately after original`() {
+        val streamingData = JSONObject().put(
+            "adaptiveFormats",
+            JSONArray()
+                .put(audio("de.3", "Alemán", false, "dubbed", "de", "audio/mp4", 128_000))
+                .put(audio("en.4", "Inglés original", true, "original", "en", "audio/mp4", 128_000))
+                .put(audio("es-419.3", "Español (Latinoamérica)", false, "dubbed", "es-419", "audio/mp4", 128_000))
+                .put(audio("fr.3", "Francés", false, "dubbed", "fr", "audio/mp4", 128_000)),
+        )
+
+        val tracks = parseDirectAudioTracks(streamingData).sortedForMenu("es")
+
+        assertEquals(listOf("en.4", "es-419.3", "de.3", "fr.3"), tracks.map { it.id })
+    }
+
     private fun audio(
         id: String,
         name: String,

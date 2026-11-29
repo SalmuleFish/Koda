@@ -104,7 +104,7 @@ internal class PlayerApi(
         val clientContext = JSONObject().apply {
             put("clientName", client.name)
             put("clientVersion", client.version)
-            put("hl", "en")
+            put("hl", requestLanguage())
             put("gl", "US")
             put("utcOffsetMinutes", 0)
             if (visitorData.isNotBlank()) put("visitorData", visitorData)
@@ -147,6 +147,11 @@ internal class PlayerApi(
         }
         KLog.w(STREAM_TAG, "Player[${client.name}] $what videoId=$videoId")
     }
+
+    private fun requestLanguage(): String =
+        java.util.Locale.getDefault().language
+            .takeIf { it.isNotBlank() && it != "und" }
+            ?: "en"
 
     private fun nonce(length: Int): String =
         buildString(length) { repeat(length) { append(NONCE_ALPHABET[random.nextInt(NONCE_ALPHABET.length)]) } }
