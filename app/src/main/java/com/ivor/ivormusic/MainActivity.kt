@@ -146,6 +146,37 @@ class MainActivity : ComponentActivity() {
     private var appTimeLocked by androidx.compose.runtime.mutableStateOf(false)
     private var foregroundedAtMs = 0L
     private var appTimeTicker: kotlinx.coroutines.Job? = null
+    private var privacyNetworkCallback: android.net.ConnectivityManager.NetworkCallback? = null
+    private var lastActiveNetworkHandle: Long? = null
+
+    private fun applyScreenPrivacy(enabled: Boolean) {
+        if (enabled) {
+            window.setFlags(
+                WindowManager.LayoutParams.FLAG_SECURE,
+                WindowManager.LayoutParams.FLAG_SECURE
+            )
+        } else {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        }
+    }
+
+    private fun registerPrivacyNetworkCallback() {
+        val cm = getSystemService(android.net.ConnectivityManager::class.java) ?: return
+        val callback = object : android.net.ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: android.net.Network) {
+                val handle = network.networkHandle
+                val prev = lastActiveNetworkHandle
+                lastActiveNetworkHandle = handle
+                if (prev != null && prev != handle &&
+                    com.ivor.ivormusic.data.EnhancedPrivacyPreferences.read(applicationContext).resetIdentityOnNetworkChange
+                ) {
+                    com.ivor.ivormusic.data.EnhancedPrivacyPreferences.resetNetworkAndIdentity(applicationContext)
+                }
+            }
+        }
+        privacyNetworkCallback = callback
+        runCatching { cm.registerDefaultNetworkCallback(callback) }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // No exit-animation listener, on purpose [scar]. Setting one asks the
@@ -158,10 +189,13 @@ class MainActivity : ComponentActivity() {
         // system removes the splash itself and that code never runs.
         installSplashScreen()
         super.onCreate(savedInstanceState)
-        window.setFlags(
-            android.view.WindowManager.LayoutParams.FLAG_SECURE,
-            android.view.WindowManager.LayoutParams.FLAG_SECURE
-        )
+        applyScreenPrivacy(com.ivor.ivormusic.data.EnhancedPrivacyPreferences.read(applicationContext).screenPrivacy)
+        lifecycleScope.launch {
+            com.ivor.ivormusic.data.EnhancedPrivacyPreferences.config(applicationContext).collect { cfg ->
+                applyScreenPrivacy(cfg.screenPrivacy)
+            }
+        }
+        registerPrivacyNetworkCallback()
 
         // A fresh launch from the launcher opens in the mode the user chose in
         // Settings. Not on a recreation (rotation, theme change), and not for a

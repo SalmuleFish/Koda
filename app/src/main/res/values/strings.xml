@@ -2815,4 +2815,19 @@
     <string name="recap_share_footer">KODA RECAP</string>
     <string name="about_personal_fork_section">Personal fork</string>
     <string name="about_personal_fork_subtitle">Personal build for %1$s, friends, and family · Open GitHub profile</string>
+    <string name="ep_title">Enhanced privacy (Experimental)</string>
+    <string name="ep_hub_subtitle_off">Off · Optional network and screen controls</string>
+    <string name="ep_hub_subtitle_active">%1$d active</string>
+    <string name="ep_notice">Experimental controls for VPN/WARP compatibility and device privacy. You can enable or disable each option independently.</string>
+    <string name="ep_section_network">Network &amp; VPN / WARP</string>
+    <string name="ep_vpn_compat_title">VPN &amp; WARP compatibility</string>
+    <string name="ep_vpn_compat_sub">Prefer IPv4 routes and extend stream timeouts so tunnels like Cloudflare WARP do not stall</string>
+    <string name="ep_reset_net_title">Reset identity on network change</string>
+    <string name="ep_reset_net_sub">Close pooled sockets and refresh anonymous visitor token when switching Wi-Fi, data, or VPN</string>
+    <string name="ep_reset_now_title">Reset network &amp; identity now</string>
+    <string name="ep_reset_now_sub">Close cached connections and mint a fresh anonymous visitor token on the next request</string>
+    <string name="ep_reset_now_done">Connections closed and anonymous identity reset</string>
+    <string name="ep_section_device">Device privacy</string>
+    <string name="ep_screen_privacy_title">Block screenshots &amp; Recents preview</string>
+    <string name="ep_screen_privacy_sub">Keep FLAG_SECURE active to hide Koda in recent apps and prevent screen capture</string>
 </resources>

@@ -288,7 +288,8 @@ internal enum class SettingsPage {
     VIDEO_PLAYER,
     VIDEO_FEED,
     VIDEO_SHADERS,
-    STANDBY;
+    STANDBY,
+    ENHANCED_PRIVACY;
 
     /**
      * Where back goes from this page. Most pages are opened from the hub;
@@ -1114,6 +1115,10 @@ fun SettingsScreen(
                 onBack = { page = SettingsPage.HUB }
             )
 
+            SettingsPage.ENHANCED_PRIVACY -> EnhancedPrivacySettingsPage(
+                onBack = { page = SettingsPage.HUB }
+            )
+
             SettingsPage.BACKUP -> {
                 // Leaving composition mid-work must not leave the hub locked.
                 DisposableEffect(Unit) { onDispose { backupBusy = false } }
@@ -1911,6 +1916,21 @@ private fun SettingsHub(
                             selected = selectedPage == SettingsPage.BACKUP,
                             iconShape = MaterialShapes.Clover8Leaf.toShape(),
                             explanation = stringResource(R.string.si_hub_backup)
+                        )
+                        SettingsDivider()
+                        val enhancedPrivacy by com.ivor.ivormusic.data.EnhancedPrivacyPreferences.config(LocalContext.current).collectAsState()
+                        SettingsHubRow(
+                            icon = Icons.Rounded.Security,
+                            title = stringResource(R.string.ep_title),
+                            value = if (enhancedPrivacy.activeCount == 0) {
+                                stringResource(R.string.ep_hub_subtitle_off)
+                            } else {
+                                stringResource(R.string.ep_hub_subtitle_active, enhancedPrivacy.activeCount)
+                            },
+                            onClick = { onOpenPage(SettingsPage.ENHANCED_PRIVACY) },
+                            selected = selectedPage == SettingsPage.ENHANCED_PRIVACY,
+                            tint = MaterialTheme.colorScheme.primary,
+                            iconShape = MaterialShapes.Cookie12Sided.toShape(),
                         )
                         SettingsDivider()
                         SettingsHubRow(
