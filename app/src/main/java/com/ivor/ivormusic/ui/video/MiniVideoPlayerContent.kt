@@ -27,6 +27,7 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
@@ -41,7 +42,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.util.UnstableApi
@@ -92,11 +95,21 @@ internal val MINI_VIDEO_BAR_SHADOW = 12.dp
  */
 internal val MINI_VIDEO_FLOATING_WIDTH = 256.dp
 
+/** Floating card width on compact phones so the picture is clear without crowding the feed. */
+internal val MINI_VIDEO_FLOATING_PHONE_WIDTH = 216.dp
+
+/** Margin between the movable floating window and safe screen bounds. */
+internal val MINI_VIDEO_FLOATING_MARGIN = 12.dp
+
 /** The row under the floating card's picture. */
 internal val MINI_VIDEO_FLOATING_CONTROLS = 48.dp
 
+/** Total height for a floating card of [width]: a 16:9 picture plus the control strip under it. */
+internal fun miniVideoFloatingHeight(width: Dp): Dp =
+    width * 9 / 16 + MINI_VIDEO_FLOATING_CONTROLS
+
 /** The whole floating card: a 16:9 picture and the row under it. */
-internal val MINI_VIDEO_FLOATING_HEIGHT = MINI_VIDEO_FLOATING_WIDTH * 9 / 16 + MINI_VIDEO_FLOATING_CONTROLS
+internal val MINI_VIDEO_FLOATING_HEIGHT = miniVideoFloatingHeight(MINI_VIDEO_FLOATING_WIDTH)
 
 /** Rounding of the floating card. */
 internal val MINI_VIDEO_FLOATING_CORNER = 20.dp
@@ -158,16 +171,18 @@ fun MiniVideoPlayerContent(
         relatedVideos.firstOrNull()
     }
     val previousVideo = activeQueue?.let { it.videos.getOrNull(it.index - 1) }
-    BindMiniSkip(
-        state = skipState,
-        contentKey = currentVideo?.videoId,
-        nextKey = nextVideo?.videoId,
-        previousKey = previousVideo?.videoId,
-        // Collapsed stays collapsed: the swipe changes what is in the bar, it
-        // is not a request to watch.
-        onNext = { viewModel.playNextOrRelated(expand = false) },
-        onPrevious = { viewModel.playPreviousInQueue(expand = false) },
-    )
+    if (!floating) {
+        BindMiniSkip(
+            state = skipState,
+            contentKey = currentVideo?.videoId,
+            nextKey = nextVideo?.videoId,
+            previousKey = previousVideo?.videoId,
+            // Collapsed stays collapsed: the swipe changes what is in the bar, it
+            // is not a request to watch.
+            onNext = { viewModel.playNextOrRelated(expand = false) },
+            onPrevious = { viewModel.playPreviousInQueue(expand = false) },
+        )
+    }
 
     val video = currentVideo ?: return
     val haptics = rememberPlayerHaptics()
@@ -176,9 +191,9 @@ fun MiniVideoPlayerContent(
     val pauseLabel = stringResource(R.string.cd_pause)
 
     if (floating) {
-        // The card: the picture, and one slim row under it. On a wide window
-        // a bar across the bottom spends the full width on a thumbnail and a
-        // title; here the video is the thing, at a size worth watching.
+        // The floating mini-window: live 16:9 picture on top, compact title +
+        // controls underneath. Dragging horizontally moves the window anywhere
+        // on screen instead of competing with a horizontal skip carousel.
         Column(modifier = Modifier.fillMaxSize()) {
             MiniVideoSurface(
                 viewModel = viewModel,
@@ -193,19 +208,13 @@ fun MiniVideoPlayerContent(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(MINI_VIDEO_FLOATING_CONTROLS)
-                    .padding(start = 12.dp, end = 6.dp),
+                    .padding(start = 10.dp, end = 6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                MiniSkipCarousel(
-                    state = skipState,
+                Box(
                     modifier = Modifier
                         .weight(1f)
-                        .fillMaxHeight(),
-                    previousLabel = stringResource(R.string.cd_previous),
-                    nextLabel = stringResource(R.string.cd_next),
-                    previous = previousVideo,
-                    next = nextVideo,
-                    neighbour = { neighbour -> MiniFloatingTitle(neighbour.title, neighbour.channelName, false) },
+                        .fillMaxHeight()
                 ) {
                     MiniFloatingTitle(
                         title = video.title,
@@ -217,29 +226,35 @@ fun MiniVideoPlayerContent(
                         accent = isLive
                     )
                 }
-                androidx.compose.material3.IconButton(
+                Spacer(modifier = Modifier.width(6.dp))
+                FilledTonalIconButton(
                     onClick = {
                         haptics.playPause(!isPlaying)
                         viewModel.togglePlayPause()
                     },
-                    modifier = Modifier.size(40.dp)
+                    modifier = Modifier.size(36.dp),
+                    shapes = IconButtonDefaults.shapes(),
+                    colors = IconButtonDefaults.filledTonalIconButtonColors(
+                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
                 ) {
                     Icon(
                         imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                         contentDescription = if (isPlaying) pauseLabel else playLabel,
-                        tint = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.size(24.dp)
+                        modifier = Modifier.size(20.dp)
                     )
                 }
+                Spacer(modifier = Modifier.width(4.dp))
                 androidx.compose.material3.IconButton(
                     onClick = { viewModel.closePlayer() },
-                    modifier = Modifier.size(40.dp)
+                    modifier = Modifier.size(34.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Close,
                         contentDescription = stringResource(R.string.mv_close_player),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(22.dp)
+                        modifier = Modifier.size(20.dp)
                     )
                 }
             }
@@ -372,7 +387,8 @@ private fun MiniFloatingTitle(title: String, line: String, accent: Boolean) {
     ) {
         Text(
             text = title,
-            style = MaterialTheme.typography.labelLarge,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.onSurface,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis

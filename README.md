@@ -37,6 +37,7 @@ Nuevo apartado en **Ajustes** con controles opcionales que puedes activar o desa
 - **Protección de pantalla:** Bloquea capturas de pantalla y oculta la vista previa en aplicaciones recientes.
 
 ### Interfaz e idioma
+- **Mini-reproductor flotante movible:** Ventana flotante estilo YouTube con el video arriba y controles debajo que puedes arrastrar libremente por toda la pantalla, fijar en cualquier esquina o deslizar hacia abajo para cerrar.
 - **Pistas de audio en español:** Los doblajes de YouTube se solicitan en el idioma del dispositivo y aparecen priorizados justo debajo de la pista original tanto en el reproductor como al descargar.
 - **Reproductor de video mejorado:** Controles despejados para que el botón de reproducción no se encime con los capítulos, título más limpio, barra de acciones deslizable sin recortes y mejor aprovechamiento del espacio para *A continuación*.
 - **Suscripciones en pantallas angostas:** Fila de filtros deslizable horizontalmente para acceder a todas las opciones sin que se aplasten.

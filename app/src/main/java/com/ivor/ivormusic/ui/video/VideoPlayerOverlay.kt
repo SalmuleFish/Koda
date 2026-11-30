@@ -1,15 +1,16 @@
 package com.ivor.ivormusic.ui.video
 
-import com.ivor.ivormusic.ui.components.miniSkipGesture
 import com.ivor.ivormusic.util.KLog
 
 import android.app.PictureInPictureParams
 import android.os.Build
 import android.util.Rational
 import androidx.compose.animation.core.Animatable
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -32,8 +33,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.activity.compose.PredictiveBackHandler
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -473,27 +476,42 @@ fun VideoPlayerOverlay(
             if (!isExpanded) retainExpanded = false
         }
 
-        // The collapsed bar's resting rectangle, which the container transform
-        // starts from and lands on. Rounded to whole pixels the way the resting
-        // bar's own padding and height are, so the hand-off at rest is exact.
-        //
-        // On a wide window it is a card in the bottom corner rather than a bar
-        // (MINI_VIDEO_FLOATING_WIDTH), kept clear of whatever is at that side:
-        // the camera cutout, or a three-button navigation bar.
-        val floatingMini = com.ivor.ivormusic.ui.theme.currentWindowLayout().usesNavigationRail
-        val miniHeight = if (floatingMini) MINI_VIDEO_FLOATING_HEIGHT else MINI_VIDEO_HEIGHT
-        val miniSideInset = if (floatingMini) {
-            MINI_VIDEO_MARGIN + com.ivor.ivormusic.ui.theme.safeHorizontalInsets()
-                .asPaddingValues()
-                .calculateRightPadding(androidx.compose.ui.unit.LayoutDirection.Ltr)
+        // The collapsed mini-window's resting bounds, which the container
+        // transform starts from and lands on. Always rendered as a movable
+        // floating card (YouTube-style picture-on-top, controls underneath) on
+        // phones and wide screens alike, snapping to the left or right edge at
+        // any vertical position inside the safe window insets.
+        val fullWidthPx = with(density) { fullWidth.toPx() }
+        val floatingMini = true
+        val isWideWindow = com.ivor.ivormusic.ui.theme.currentWindowLayout().usesNavigationRail
+        val miniWidth = if (isWideWindow) {
+            MINI_VIDEO_FLOATING_WIDTH
         } else {
-            MINI_VIDEO_MARGIN
+            (fullWidth - MINI_VIDEO_FLOATING_MARGIN * 2)
+                .coerceAtMost(MINI_VIDEO_FLOATING_PHONE_WIDTH)
+                .coerceAtLeast(160.dp)
         }
+        val miniHeight = miniVideoFloatingHeight(miniWidth)
+        val topInset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+        val safeH = com.ivor.ivormusic.ui.theme.safeHorizontalInsets().asPaddingValues()
+        val leftMarginPx = with(density) {
+            (MINI_VIDEO_FLOATING_MARGIN + safeH.calculateLeftPadding(LayoutDirection.Ltr)).toPx()
+        }
+        val rightMarginPx = with(density) {
+            (MINI_VIDEO_FLOATING_MARGIN + safeH.calculateRightPadding(LayoutDirection.Ltr)).toPx()
+        }
+        val topMarginPx = with(density) { (topInset + MINI_VIDEO_FLOATING_MARGIN).toPx() }
+        val bottomMarginPx = with(density) {
+            (MINI_VIDEO_FLOATING_MARGIN + bottomInset + hostBottomChrome).toPx()
+        }
+        val barWidthPx = with(density) { miniWidth.roundToPx() }.toFloat()
         val barHeightPx = with(density) { miniHeight.roundToPx() }.toFloat()
-        val barSideInsetPx = with(density) { miniSideInset.roundToPx() }.toFloat()
-        val barBottomInsetPx = with(density) {
-            (MINI_VIDEO_MARGIN + bottomInset + hostBottomChrome).roundToPx()
-        }.toFloat()
+        val barSideInsetPx = rightMarginPx
+        val barBottomInsetPx = bottomMarginPx
+        val minX = leftMarginPx
+        val maxX = (fullWidthPx - rightMarginPx - barWidthPx).coerceAtLeast(minX)
+        val minY = topMarginPx
+        val maxY = (fullHeightPx - bottomMarginPx - barHeightPx).coerceAtLeast(minY)
 
         // 1:1 with the finger. Under the container transform that is the
         // page's top edge, which travels from the top of the window down to the
@@ -560,73 +578,89 @@ fun VideoPlayerOverlay(
             }
         }
 
-        // Collapsed-bar gestures, the same set as the music pill: up expands,
-        // a downward pull dismisses, and sideways moves to the next or previous
-        // video inside the bar while the bar itself stays put.
-        //
-        // Sideways was a dismiss on both bars for a while (#299 made them
-        // agree). It is a skip on both now (September 2026): a sideways swipe on
-        // something showing a video reads as "another one", the way it does on
-        // every expanded music style's artwork, and down already dismissed. The
-        // Close button stays (990db55) - a gesture is a shortcut, never the only
-        // way to stop a persistent player.
-        var miniDragY by remember { mutableFloatStateOf(0f) }
-        var isMiniDragging by remember { mutableStateOf(false) }
+        // Floating mini-window resting anchor & 2D drag state.
+        // The viewer can drag the card anywhere inside the safe window bounds;
+        // releasing snaps magnetically to the left or right edge at the
+        // chosen height, while pulling down past the bottom margin dismisses it.
+        var floatingAnchoredRight by remember { mutableStateOf(true) }
+        var floatingVerticalFraction by remember { mutableFloatStateOf(1f) }
+        val restLeftPx = if (floatingAnchoredRight) maxX else minX
+        val restTopPx = minY + (maxY - minY) * floatingVerticalFraction.coerceIn(0f, 1f)
+        val floatingX = remember { Animatable(Float.NaN) }
+        val floatingY = remember { Animatable(Float.NaN) }
+        var dragX by remember { mutableFloatStateOf(0f) }
+        var dragY by remember { mutableFloatStateOf(0f) }
+        var isFloatingDragging by remember { mutableStateOf(false) }
         var isDismissingMini by remember { mutableStateOf(false) }
-        val miniSettleOffset = remember { Animatable(0f) }
-        // Bound inside the bar's content, which already collects the queue and
-        // the related list; this overlay only owns the drag.
         val miniSkip = com.ivor.ivormusic.ui.components.rememberMiniSkipState()
-        val miniExpandThresholdPx = with(density) { 48.dp.toPx() }
         val miniDismissThresholdPx = with(density) { 56.dp.toPx() }
+        val miniDismissFlingMarginPx = with(density) { 12.dp.toPx() }
+        val miniHorizontalOverscrollPx = with(density) { 12.dp.toPx() }
         val miniFlingVelocityPx = with(density) { 700.dp.toPx() }
-        // Upward travel is a preview, not a drag: the expand it commits to is
-        // a different animation entirely, so letting the bar follow the finger
-        // up the screen would promise a movement that never continues.
-        val miniLiftLimitPx = with(density) { 24.dp.toPx() }
         val miniEnterOffsetPx = with(density) { 12.dp.toPx() }
         val miniOffsetAnimationSpec = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
 
-        // Minimized resting position clears the system navigation inset plus
-        // whatever bottom chrome the host says it is drawing, which is nothing
-        // on most routes.
-        val widthPadding = if (showExpandedSurface) 0.dp else 16.dp
-        val bottomPadding = if (showExpandedSurface) {
-            0.dp
-        } else {
-            MINI_VIDEO_MARGIN + bottomInset + hostBottomChrome
+        LaunchedEffect(restLeftPx, restTopPx) {
+            if (isFloatingDragging || isDismissingMini) return@LaunchedEffect
+            if (floatingX.value.isNaN() || floatingY.value.isNaN()) {
+                floatingX.snapTo(restLeftPx)
+                floatingY.snapTo(restTopPx)
+            } else {
+                coroutineScope {
+                    launch { floatingX.animateTo(restLeftPx, miniOffsetAnimationSpec) }
+                    launch { floatingY.animateTo(restTopPx, miniOffsetAnimationSpec) }
+                }
+            }
         }
-        val height = if (showExpandedSurface) fullHeight else miniHeight
-        val cornerRadius = when {
-            showExpandedSurface -> 0.dp
-            floatingMini -> MINI_VIDEO_FLOATING_CORNER
-            else -> 28.dp
+
+        val latestMinX by rememberUpdatedState(minX)
+        val latestMaxX by rememberUpdatedState(maxX)
+        val latestMinY by rememberUpdatedState(minY)
+        val latestMaxY by rememberUpdatedState(maxY)
+        val latestRestLeft by rememberUpdatedState(restLeftPx)
+        val latestRestTop by rememberUpdatedState(restTopPx)
+        val latestFullHeightPx by rememberUpdatedState(fullHeightPx)
+        val latestBarHeightPx by rememberUpdatedState(barHeightPx)
+
+        val currentCollapsedLeft: () -> Float = {
+            if (isFloatingDragging) {
+                dragX
+            } else {
+                floatingX.value.let { if (it.isNaN()) latestRestLeft else it }
+            }
         }
+        val currentCollapsedTop: () -> Float = {
+            if (isFloatingDragging) {
+                dragY
+            } else {
+                floatingY.value.let { if (it.isNaN()) latestRestTop else it }
+            }
+        }
+        val currentBottomFollowPx: () -> Float = {
+            if (floatingVerticalFraction > 0.85f && !isFloatingDragging && !isDismissingMini) {
+                hostChromeFollowOffsetPx() * (1f - transformProgress())
+            } else {
+                0f
+            }
+        }
+
+        val cornerRadius = if (showExpandedSurface) 0.dp else MINI_VIDEO_FLOATING_CORNER
+        val floatingBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
         val miniMotionModifier = if (showExpandedSurface) {
             Modifier
         } else {
             Modifier.graphicsLayer {
-                // Only the small mini bar gets a render layer. Promoting and
-                // scaling the full-screen PlayerView can overwhelm Android's
-                // emulator compositor and some lower-end device GPUs.
+                // Only the small mini window gets a render layer.
                 val progress = expandProgress.value
-                val gestureOffset = if (isMiniDragging) miniDragY else miniSettleOffset.value
                 val visibility = (
                     (1f - progress).coerceIn(0f, 1f) * miniEntrance.value
                 ).coerceIn(0f, 1f)
-                // The collapsed bar rises a very short distance as it becomes
-                // legible. Translation and opacity are compositor-only; the
-                // embedded TextureView remains at its final 88dp size.
-                translationY = gestureOffset +
-                    (1f - visibility) * miniEnterOffsetPx +
-                    hostChromeFollowOffsetPx() * progress.let { 1f - it }.coerceIn(0f, 1f)
+                translationY = (1f - visibility) * miniEnterOffsetPx
                 alpha = visibility
 
                 val fadeLimit = if (isDismissingMini) 1f else 0.5f
-                alpha *= 1f - (
-                    gestureOffset.coerceAtLeast(0f) /
-                        (miniDismissThresholdPx * 2f)
-                    ).coerceIn(0f, fadeLimit)
+                val overBottom = (currentCollapsedTop() - latestMaxY).coerceAtLeast(0f)
+                alpha *= 1f - (overBottom / (miniDismissThresholdPx * 2f)).coerceIn(0f, fadeLimit)
             }
         }
 
@@ -711,172 +745,145 @@ fun VideoPlayerOverlay(
             )
         }
 
-        // The collapsed bar's drags, one modifier for both hosts so the bar
-        // answers the same way whichever of them is drawing it.
+        // 2D drag for the movable floating mini-window.
         val miniBarGestures = Modifier
-            .pointerInput(
-                showExpandedSurface,
-                miniExpandThresholdPx,
-                miniDismissThresholdPx,
-                miniFlingVelocityPx
-            ) {
+            .pointerInput(showExpandedSurface) {
                 if (showExpandedSurface) return@pointerInput
-                var gestureTravelY = 0f
-                var dragStartOffsetY = 0f
                 var thresholdFeedbackSent = false
                 val velocityTracker = VelocityTracker()
-                detectVerticalDragGestures(
+                detectDragGestures(
                     onDragStart = {
-                        gestureTravelY = 0f
-                        dragStartOffsetY = miniSettleOffset.value
+                        val startX = floatingX.value.let { if (it.isNaN()) latestRestLeft else it }
+                        val startY = floatingY.value.let { if (it.isNaN()) latestRestTop else it }
+                        dragX = startX
+                        dragY = startY
+                        isFloatingDragging = true
                         thresholdFeedbackSent = false
                         velocityTracker.resetTracking()
-                        miniDragY = dragStartOffsetY
-                        isMiniDragging = true
-                        scope.launch { miniSettleOffset.stop() }
+                        scope.launch {
+                            floatingX.stop()
+                            floatingY.stop()
+                        }
                     },
                     onDragEnd = {
-                        val velocityY = velocityTracker.calculateVelocity().y
-                        val expand = gestureTravelY < -miniExpandThresholdPx ||
-                            (gestureTravelY < 0f && velocityY < -miniFlingVelocityPx)
-                        val dismiss = gestureTravelY > miniDismissThresholdPx ||
-                            (gestureTravelY > 0f && velocityY > miniFlingVelocityPx)
-                        when {
-                            expand -> {
-                                // No tick here: the expansion answers with
-                                // its own when the player lands.
-                                val releasedOffset = miniDragY
-                                scope.launch {
-                                    miniSettleOffset.snapTo(releasedOffset)
-                                    isMiniDragging = false
-                                    miniSettleOffset.animateTo(
-                                        0f,
-                                        miniOffsetAnimationSpec
-                                    )
-                                }
-                                viewModel.setExpanded(true)
+                        val velocity = velocityTracker.calculateVelocity()
+                        val releasedX = dragX
+                        val releasedY = dragY
+                        val curMinX = latestMinX
+                        val curMaxX = latestMaxX
+                        val curMinY = latestMinY
+                        val curMaxY = latestMaxY
+                        val dismiss = releasedY >= curMaxY + miniDismissThresholdPx ||
+                            (releasedY >= curMaxY + miniDismissFlingMarginPx && velocity.y > miniFlingVelocityPx)
+                        if (dismiss) {
+                            if (!thresholdFeedbackSent) {
+                                haptics.performHapticFeedback(HapticFeedbackType.Confirm)
                             }
-                            dismiss -> {
-                                if (!thresholdFeedbackSent) {
-                                    haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-                                }
-                                isDismissingMini = true
-                                val releasedOffset = miniDragY
-                                scope.launch {
-                                    miniSettleOffset.snapTo(releasedOffset)
-                                    isMiniDragging = false
-                                    miniSettleOffset.animateTo(
-                                        fullHeightPx,
-                                        miniOffsetAnimationSpec
-                                    )
-                                    viewModel.closePlayer()
-                                    isDismissingMini = false
-                                    miniDragY = 0f
-                                    miniSettleOffset.snapTo(0f)
-                                }
+                            isDismissingMini = true
+                            scope.launch {
+                                floatingX.snapTo(releasedX)
+                                floatingY.snapTo(releasedY)
+                                isFloatingDragging = false
+                                floatingY.animateTo(
+                                    latestFullHeightPx + latestBarHeightPx,
+                                    miniOffsetAnimationSpec
+                                )
+                                viewModel.closePlayer()
+                                isDismissingMini = false
+                                floatingAnchoredRight = true
+                                floatingVerticalFraction = 1f
+                                floatingX.snapTo(Float.NaN)
+                                floatingY.snapTo(Float.NaN)
                             }
-                            else -> {
-                                val releasedOffset = miniDragY
-                                scope.launch {
-                                    miniSettleOffset.snapTo(releasedOffset)
-                                    isMiniDragging = false
-                                    miniSettleOffset.animateTo(
-                                        0f,
-                                        miniOffsetAnimationSpec
-                                    )
+                        } else {
+                            val projX = releasedX + velocity.x * 0.10f
+                            val projY = releasedY + velocity.y * 0.10f
+                            val snapRight = projX >= (curMinX + curMaxX) / 2f
+                            val targetX = if (snapRight) curMaxX else curMinX
+                            val targetY = projY.coerceIn(curMinY, curMaxY)
+                            floatingAnchoredRight = snapRight
+                            floatingVerticalFraction = if (curMaxY > curMinY) {
+                                ((targetY - curMinY) / (curMaxY - curMinY)).coerceIn(0f, 1f)
+                            } else {
+                                1f
+                            }
+                            scope.launch {
+                                floatingX.snapTo(releasedX)
+                                floatingY.snapTo(releasedY)
+                                isFloatingDragging = false
+                                coroutineScope {
+                                    launch { floatingX.animateTo(targetX, miniOffsetAnimationSpec) }
+                                    launch { floatingY.animateTo(targetY, miniOffsetAnimationSpec) }
                                 }
+                                haptics.subtle()
                             }
                         }
                     },
                     onDragCancel = {
-                        val releasedOffset = miniDragY
+                        val releasedX = dragX
+                        val releasedY = dragY
+                        val targetX = latestRestLeft
+                        val targetY = latestRestTop
                         scope.launch {
-                            miniSettleOffset.snapTo(releasedOffset)
-                            isMiniDragging = false
-                            miniSettleOffset.animateTo(
-                                0f,
-                                miniOffsetAnimationSpec
-                            )
+                            floatingX.snapTo(releasedX)
+                            floatingY.snapTo(releasedY)
+                            isFloatingDragging = false
+                            coroutineScope {
+                                launch { floatingX.animateTo(targetX, miniOffsetAnimationSpec) }
+                                launch { floatingY.animateTo(targetY, miniOffsetAnimationSpec) }
+                            }
                         }
                     },
-                    onVerticalDrag = { change, dragAmount ->
-                        gestureTravelY += dragAmount
-                        // Track a synthetic position made from the deltas.
-                        // The bar itself follows downward pulls, so pointer
-                        // coordinates relative to it under-report velocity.
-                        velocityTracker.addPosition(
-                            change.uptimeMillis,
-                            Offset(0f, gestureTravelY)
+                    onDrag = { change, dragAmount ->
+                        change.consume()
+                        val curMinX = latestMinX
+                        val curMaxX = latestMaxX
+                        val curMinY = latestMinY
+                        val curMaxY = latestMaxY
+                        dragX = (dragX + dragAmount.x).coerceIn(
+                            curMinX - miniHorizontalOverscrollPx,
+                            curMaxX + miniHorizontalOverscrollPx,
                         )
+                        dragY = (dragY + dragAmount.y).coerceIn(
+                            curMinY - miniHorizontalOverscrollPx,
+                            latestFullHeightPx + latestBarHeightPx,
+                        )
+                        velocityTracker.addPosition(change.uptimeMillis, Offset(dragX, dragY))
 
-                        // Only the dismiss edge ticks. Expanding says so
-                        // when the player lands, not mid-gesture.
-                        val crossedThreshold = gestureTravelY >= miniDismissThresholdPx
-                        if (crossedThreshold && !thresholdFeedbackSent) {
+                        val crossedDismiss = dragY >= curMaxY + miniDismissThresholdPx
+                        if (crossedDismiss && !thresholdFeedbackSent) {
                             thresholdFeedbackSent = true
                             haptics.performHapticFeedback(
                                 HapticFeedbackType.GestureThresholdActivate
                             )
-                        } else if (!crossedThreshold) {
-                            // Re-arm after the finger returns inside the
-                            // commit zone, matching the visual snap-back.
+                        } else if (!crossedDismiss) {
                             thresholdFeedbackSent = false
                         }
-
-                        change.consume()
-                        // Keep the full travel for deciding the gesture,
-                        // while limiting only the visual upward preview.
-                        // Previously the same value was clamped to 24dp
-                        // and then compared with a 48dp expand threshold,
-                        // making distance-based swipe-up impossible.
-                        miniDragY = (dragStartOffsetY + gestureTravelY)
-                            .coerceAtLeast(-miniLiftLimitPx)
                     }
                 )
             }
-            // Sideways moves the video inside the bar. Its own detector: each
-            // locks to its axis at touch slop and consumes, which cancels the
-            // other, the same pairing the music pill uses.
-            .miniSkipGesture(miniSkip, enabled = !showExpandedSurface)
 
-        // Offset and fade live on a wrapper rather than on the Surface itself.
-        // A graphicsLayer on an elevated Surface makes its shadow render
-        // against the layer's rectangular bounds instead of the rounded
-        // outline, which draws as a hard slab behind the bar - the thing this
-        // player is not supposed to look like. Read the live drag state inside
-        // this layer block as well: Compose can then update only the layer for
-        // each pointer event instead of recomposing and remeasuring the player,
-        // including its Android video view. The Animatable is reserved for the
-        // release settle; retargeting it for every drag delta made the bar lag
-        // behind the finger on slower devices.
-        // Single expression on purpose: a session the container transform can
-        // carry never uses this host, collapsed or expanded, so this is only
-        // the bar and the curtain for HDR and the vertical live player.
         if (!animatedHost)
         Box(
             modifier = Modifier
                 .then(
-                    if (floatingMini && !showExpandedSurface) {
+                    if (!showExpandedSurface) {
                         Modifier
-                            .align(Alignment.BottomEnd)
-                            .padding(bottom = bottomPadding.coerceAtLeast(0.dp), end = miniSideInset)
+                            .align(Alignment.TopStart)
+                            .offset {
+                                IntOffset(
+                                    currentCollapsedLeft().roundToInt(),
+                                    (currentCollapsedTop() + currentBottomFollowPx()).roundToInt(),
+                                )
+                            }
                             .then(miniMotionModifier)
-                            .width(MINI_VIDEO_FLOATING_WIDTH)
+                            .size(miniWidth, miniHeight)
                     } else {
-                        Modifier
-                            .padding(bottom = bottomPadding.coerceAtLeast(0.dp))
-                            .padding(horizontal = widthPadding.coerceAtLeast(0.dp))
-                            .then(miniMotionModifier)
-                            .fillMaxWidth()
+                        Modifier.fillMaxSize()
                     }
                 )
-                .height(height.coerceAtLeast(0.dp))
         ) {
         Surface(
-            // Surface's own onClick rather than a .clickable in the chain
-            // outside it: the ripple is clipped by the component's shape, so
-            // it follows the 28dp rounding instead of spilling into the square
-            // corners the modifier version rippled into.
             onClick = { viewModel.setExpanded(true) },
             enabled = !showExpandedSurface,
             modifier = Modifier
@@ -884,6 +891,7 @@ fun VideoPlayerOverlay(
                 .then(miniBarGestures),
             shape = RoundedCornerShape(cornerRadius.coerceAtLeast(0.dp)),
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            border = if (showExpandedSurface) null else BorderStroke(1.dp, floatingBorderColor),
             tonalElevation = if (showExpandedSurface) 0.dp else 4.dp,
             shadowElevation = if (showExpandedSurface) 0.dp else MINI_VIDEO_BAR_SHADOW
         ) {
@@ -923,14 +931,8 @@ fun VideoPlayerOverlay(
         }
 
         if (animatedHost) {
-            val barCornerPx = with(density) {
-                (if (floatingMini) MINI_VIDEO_FLOATING_CORNER else MINI_VIDEO_BAR_CORNER).toPx()
-            }
-            val floatingWidthPx = if (floatingMini) {
-                with(density) { MINI_VIDEO_FLOATING_WIDTH.roundToPx() }.toFloat()
-            } else {
-                Float.NaN
-            }
+            val barCornerPx = with(density) { MINI_VIDEO_FLOATING_CORNER.toPx() }
+            val floatingWidthPx = barWidthPx
             val barShadowPx = with(density) { MINI_VIDEO_BAR_SHADOW.toPx() }
             val windowWidthPx = constraints.maxWidth.toFloat()
             // The watch page has no background of its own - it stands on this
@@ -948,32 +950,17 @@ fun VideoPlayerOverlay(
                     collapsedBottomInset = barBottomInsetPx,
                     collapsedCornerRadius = barCornerPx,
                     collapsedWidth = floatingWidthPx,
+                    collapsedLeft = currentCollapsedLeft(),
+                    collapsedTop = currentCollapsedTop(),
                 )
             }
 
-            // The music player's container transform, and the collapsed bar
-            // itself: one rounded container rests as the bar and grows out of
-            // it into the window, the bar's content fading out early while the
-            // watch page - measured once at window size - rides its top edge
-            // and fades in. Resting as the bar, rather than handing over to a
-            // separate one, is what keeps the bar's video view alive across the
-            // landing: a fresh view at rest has no picture for its first frames.
-            //
-            // Position, size and the bar's own motion - a drag, a dismiss, a
-            // restored player's entrance - live on this wrapper, and the depth
-            // on the container inside it, for the reason the curtain's bar keeps
-            // them apart: a layer over an elevated shape draws its shadow
-            // against the layer's rectangle.
             Box(
                 modifier = Modifier
                     .align(Alignment.TopStart)
                     .offset {
                         val f = frame()
-                        // Follows the host's toolbar while collapsed, and lets
-                        // go of it as the player opens: a full-screen player has
-                        // no navigation bar to sit above.
-                        val follow = hostChromeFollowOffsetPx() * (1f - transformProgress())
-                        IntOffset(f.left.roundToInt(), (f.top + follow).roundToInt())
+                        IntOffset(f.left.roundToInt(), (f.top + currentBottomFollowPx()).roundToInt())
                     }
                     .layout { measurable, _ ->
                         val f = frame()
@@ -983,18 +970,12 @@ fun VideoPlayerOverlay(
                         layout(width, height) { placeable.place(0, 0) }
                     }
                     .graphicsLayer {
-                        val gestureOffset = if (isMiniDragging) miniDragY else miniSettleOffset.value
-                        // A restored collapsed player rises into place once.
-                        // After that the transform is the entrance, and the
-                        // page flag dropping at the end of a collapse must not
-                        // blink the bar out for the frame before the entrance
-                        // effect catches up.
                         val entrance = if (hasExpanded || showExpandedSurface) 1f else miniEntrance.value
-                        translationY = gestureOffset + (1f - entrance) * miniEnterOffsetPx
+                        translationY = (1f - entrance) * miniEnterOffsetPx
                         val fadeLimit = if (isDismissingMini) 1f else 0.5f
+                        val overBottom = (currentCollapsedTop() - latestMaxY).coerceAtLeast(0f)
                         alpha = entrance * (
-                            1f - (gestureOffset.coerceAtLeast(0f) / (miniDismissThresholdPx * 2f))
-                                .coerceIn(0f, fadeLimit)
+                            1f - (overBottom / (miniDismissThresholdPx * 2f)).coerceIn(0f, fadeLimit)
                             )
                     }
             ) {
@@ -1004,11 +985,22 @@ fun VideoPlayerOverlay(
                         .graphicsLayer {
                             shape = RoundedCornerShape(frame().cornerRadius)
                             clip = true
-                            // The bar's depth at the collapsed end, gone once
+                            // The card's depth at the collapsed end, gone once
                             // the player owns the window.
                             shadowElevation = barShadowPx * (1f - transformProgress())
                         }
                         .background(containerColor)
+                        .then(
+                            if (showExpandedSurface) {
+                                Modifier
+                            } else {
+                                Modifier.border(
+                                    width = 1.dp,
+                                    color = floatingBorderColor,
+                                    shape = RoundedCornerShape(MINI_VIDEO_FLOATING_CORNER),
+                                )
+                            }
+                        )
                         .then(miniBarGestures)
                         // Inside the clip, so the ripple follows the rounding.
                         .clickable(enabled = !showExpandedSurface) { viewModel.setExpanded(true) }
@@ -1016,7 +1008,7 @@ fun VideoPlayerOverlay(
                     ContainerMiniLayer(
                         viewModel = viewModel,
                         skipState = miniSkip,
-                        width = if (floatingMini) MINI_VIDEO_FLOATING_WIDTH else fullWidth - MINI_VIDEO_MARGIN * 2,
+                        width = miniWidth,
                         height = miniHeight,
                         floating = floatingMini,
                         progress = transformProgress,
@@ -1071,10 +1063,10 @@ private fun BoxScope.ContainerMiniLayer(
     if (!visible) return
     Box(
         modifier = Modifier
-            // The floating card keeps its right edge as the container grows
-            // leftward out of it; the bar grows evenly from the middle.
-            .align(if (floating) Alignment.BottomEnd else Alignment.BottomCenter)
-            // Measured once at the bar's width rather than re-laid-out against
+            // Keep the floating card anchored to the container's top-left
+            // edge so expanding from any corner never shifts horizontally.
+            .align(if (floating) Alignment.TopStart else Alignment.BottomCenter)
+            // Measured once at the card's width rather than re-laid-out against
             // the container on every frame.
             .requiredWidth(width)
             .height(height)

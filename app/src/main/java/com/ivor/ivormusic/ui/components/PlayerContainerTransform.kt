@@ -101,18 +101,30 @@ internal fun playerContainerFrame(
      * a wide window is the card.
      */
     collapsedWidth: Float = Float.NaN,
+    collapsedLeft: Float = Float.NaN,
+    collapsedTop: Float = Float.NaN,
 ): PlayerContainerFrame {
     val p = progress.coerceIn(0f, 1f)
     val side = lerp(collapsedSideInset, 0f, p)
     val bottom = lerp(collapsedBottomInset, 0f, p)
     if (!collapsedWidth.isNaN()) {
-        val cardWidth = lerp(collapsedWidth.coerceAtMost(windowWidth), windowWidth, p).coerceAtLeast(0f)
+        val clampedWidth = collapsedWidth.coerceAtMost(windowWidth).coerceAtLeast(0f)
+        val clampedHeight = collapsedHeight.coerceAtMost(windowHeight).coerceAtLeast(0f)
+        val restLeft = if (!collapsedLeft.isNaN()) {
+            collapsedLeft.coerceIn(0f, (windowWidth - clampedWidth).coerceAtLeast(0f))
+        } else {
+            (windowWidth - collapsedSideInset - clampedWidth).coerceAtLeast(0f)
+        }
+        val restTop = if (!collapsedTop.isNaN()) {
+            collapsedTop.coerceIn(0f, (windowHeight - clampedHeight).coerceAtLeast(0f))
+        } else {
+            (windowHeight - collapsedBottomInset - clampedHeight).coerceAtLeast(0f)
+        }
+        val cardWidth = lerp(clampedWidth, windowWidth, p).coerceAtLeast(0f)
         val cardHeight = lerp(collapsedHeight, windowHeight, p).coerceAtLeast(0f)
         return PlayerContainerFrame(
-            // Pinned to the right edge at rest, so the left edge does all of
-            // the travelling as the card grows into the window.
-            left = (windowWidth - side - cardWidth).coerceAtLeast(0f),
-            top = windowHeight - bottom - cardHeight,
+            left = lerp(restLeft, 0f, p).coerceAtLeast(0f),
+            top = lerp(restTop, 0f, p),
             width = cardWidth,
             height = cardHeight,
             cornerRadius = lerp(collapsedCornerRadius, 0f, p)

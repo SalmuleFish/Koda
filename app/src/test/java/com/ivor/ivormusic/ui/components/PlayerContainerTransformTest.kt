@@ -138,4 +138,68 @@ class PlayerContainerTransformTest {
             assertTrue("empty at $p", containerMiniAlpha(p) > 0f || containerFullAlpha(p) > 0f)
         }
     }
+
+    @Test
+    fun `floating card with custom coordinates starts at parked spot and expands to window`() {
+        val cardWidth = 648f
+        val cardHeight = 508f
+        val restLeft = 36f
+        val restTop = 180f
+
+        val collapsed = playerContainerFrame(
+            progress = 0f,
+            windowWidth = windowWidth,
+            windowHeight = windowHeight,
+            collapsedHeight = cardHeight,
+            collapsedSideInset = 36f,
+            collapsedBottomInset = 192f,
+            collapsedCornerRadius = 60f,
+            collapsedWidth = cardWidth,
+            collapsedLeft = restLeft,
+            collapsedTop = restTop,
+        )
+        assertEquals(restLeft, collapsed.left, 0.01f)
+        assertEquals(restTop, collapsed.top, 0.01f)
+        assertEquals(cardWidth, collapsed.width, 0.01f)
+        assertEquals(cardHeight, collapsed.height, 0.01f)
+        assertEquals(60f, collapsed.cornerRadius, 0.01f)
+
+        val expanded = playerContainerFrame(
+            progress = 1f,
+            windowWidth = windowWidth,
+            windowHeight = windowHeight,
+            collapsedHeight = cardHeight,
+            collapsedSideInset = 36f,
+            collapsedBottomInset = 192f,
+            collapsedCornerRadius = 60f,
+            collapsedWidth = cardWidth,
+            collapsedLeft = restLeft,
+            collapsedTop = restTop,
+        )
+        assertEquals(0f, expanded.left, 0.01f)
+        assertEquals(0f, expanded.top, 0.01f)
+        assertEquals(windowWidth, expanded.width, 0.01f)
+        assertEquals(windowHeight, expanded.height, 0.01f)
+        assertEquals(0f, expanded.cornerRadius, 0.01f)
+    }
+
+    @Test
+    fun `floating card clamps out-of-bounds custom coordinates inside window`() {
+        val cardWidth = 648f
+        val cardHeight = 508f
+        val collapsed = playerContainerFrame(
+            progress = 0f,
+            windowWidth = windowWidth,
+            windowHeight = windowHeight,
+            collapsedHeight = cardHeight,
+            collapsedSideInset = 36f,
+            collapsedBottomInset = 192f,
+            collapsedCornerRadius = 60f,
+            collapsedWidth = cardWidth,
+            collapsedLeft = 9_999f,
+            collapsedTop = -500f,
+        )
+        assertEquals(windowWidth - cardWidth, collapsed.left, 0.01f)
+        assertEquals(0f, collapsed.top, 0.01f)
+    }
 }
